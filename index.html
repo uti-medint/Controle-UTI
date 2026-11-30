@@ -236,6 +236,7 @@ textarea.txt.lines:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 .saved.bad{color:var(--danger);font-weight:600}
 .net-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff6e5;border-bottom:1px solid #f0cf8a;color:#6b4300;padding:8px 20px;font-weight:600}
 .net-banner[hidden]{display:none}
+.net-banner.fixa{position:fixed;top:0;left:0;right:0;z-index:90;box-shadow:0 2px 10px rgba(0,0,0,.18)}   /* fora do passômetro (Evolução, POCUS…): a faixa fica por cima, no topo da tela */
 #app[hidden],#hub[hidden],#pocusApp[hidden],#examApp[hidden],#culApp[hidden],#parApp[hidden]{display:none!important}
 #hub,#pocusApp,#examApp,#culApp,#parApp{display:flex;flex-direction:column;height:100vh}
 .hub-wrap{flex:1;overflow-y:auto;padding:36px 24px;max-width:980px;width:100%;margin:0 auto}
@@ -2497,7 +2498,7 @@ function serialize(n){ return isImmutable(n)?"1":JSON.stringify(getPart(n)); }
 function applyPart(n,v){
   if(n==="logo"){ SHARED.logo=v.logo||""; SHARED.logoRatio=v.logoRatio||0; return; }
   if(EVO_PARTS.includes(n)){ EVO_D[n]=evoNorm(n,v); evoPerfilRefresh(); return; }
-  if(n.startsWith("evo:")){ if(v&&typeof v==="object") EVO_DOCS[n]=v; return; }   /* folhas da Evolução médica (adendo; depois evoluções) */
+  if(n.startsWith("evo:")){ if(v&&typeof v==="object"){ const a=EVO_DOCS[n]; if(a&&typeof a==="object"&&a!==v) evoEmLugar(a,v); else EVO_DOCS[n]=v; } return; }   /* folhas da Evolução médica: atualiza o mesmo objeto (a tela aberta continua escrevendo nele) */
   if(n.startsWith("list:")){ SHARED.lists[n.slice(5)]=v; return; }
   if(n.startsWith("reg:")){ SHARED.reg[n.slice(4)]=(v&&typeof v==="object")?v:{}; return; }
   if(n.startsWith("pac:")){ const id=n.slice(4), q=Object.assign(defaultPac(id),v); q.disp=Object.assign(defaultDisp(),q.disp||{}); q.pf=fixPf(q.pf); SHARED.pac[id]=q; return; }
@@ -2617,7 +2618,7 @@ async function pushDirty(force){
         if(n.startsWith("list:")&&cur){ versions[n]=cur.v; S.lists[n.slice(5)]=unionList(S.lists[n.slice(5)],cur.value); again=true; continue; }
         /* folhas da Evolução médica: junta campo a campo (o que eu mudei + o que o outro computador mudou) */
         if(n.startsWith("evo:")&&cur&&cur.value){ let base={}; try{ if(synced[n]) base=JSON.parse(synced[n]); }catch(e){}
-          if(base){ EVO_DOCS[n]=evoMerge3(base,getPart(n),cur.value); versions[n]=cur.v; synced[n]=JSON.stringify(cur.value); again=true; if(view==="evo") needRender=true; continue; } }
+          if(base){ const loc=getPart(n), mg=evoMerge3(base,JSON.parse(JSON.stringify(loc)),cur.value); if(loc&&typeof loc==="object") evoEmLugar(loc,mg); else EVO_DOCS[n]=mg; versions[n]=cur.v; synced[n]=JSON.stringify(cur.value); again=true; if(view==="evo") needRender=true; continue; } }
         if(cur){ pending[n]={ev:{part:n,v:cur.v,value:cur.value,by:cur.by},conflict:true}; renderBanner(); }
         continue;
       }
@@ -2699,7 +2700,7 @@ function evoConfirmaGravacao(){
   evoConfT=setTimeout(async()=>{
     const ok=await gravaJa(12000);
     if(ok){ toast("✓ Folha impressa e salva no sistema"); return; }
-    alert("⚠ ATENÇÃO: a folha foi impressa, mas o texto AINDA NÃO FOI SALVO no sistema"+(netDown?" (sem conexão com a internet)":Object.keys(pending).some(k=>pending[k].conflict)?" (outro computador alterou a mesma folha: escolha uma opção na faixa amarela no topo da tela)":"")+".\n\nNão feche esta janela e não saia do sistema até aparecer “Sincronizado” no topo. O sistema continua tentando sozinho.");
+    alert("⚠ ATENÇÃO: a folha foi impressa, mas o texto AINDA NÃO FOI SALVO no sistema"+" ("+evoMotivoNaoSalvo()+")"+".\n\nNão feche esta janela e não saia do sistema até aparecer “Sincronizado” no topo. O sistema continua tentando sozinho.");
   },300);
 }
 /* botões “Sair”: só desconecta depois de enviar tudo (ou com confirmação) */
@@ -2724,6 +2725,18 @@ function onRemote(ev){
     if(dirty){ SHARED.lists[k]=unionList(SHARED.lists[k]||[],ev.value); save(); }
     else { SHARED.lists[k]=ev.value; synced[ev.part]=serialize(ev.part); }
     return;
+  }
+  if(ev.part.startsWith("evo:")&&ev.value&&typeof ev.value==="object"){
+    /* folhas da Evolução médica: nunca ficam travadas em conflito. Se este computador tem texto ainda não enviado,
+       junta campo a campo (o que eu mudei + o que o outro computador mudou) e envia o resultado. */
+    const loc=EVO_DOCS[ev.part];
+    if(loc&&typeof loc==="object"&&serialize(ev.part)!==synced[ev.part]){
+      let base={}; try{ if(synced[ev.part]) base=JSON.parse(synced[ev.part])||{}; }catch(e){}
+      evoEmLugar(loc,evoMerge3(base,JSON.parse(JSON.stringify(loc)),ev.value));
+      versions[ev.part]=ev.v; synced[ev.part]=JSON.stringify(ev.value); delete pending[ev.part];
+      renderBanner(); save(); if(view==="evo") needRender=true; return;
+    }
+    applyRemote(ev); return;                 /* sem texto pendente: aplica no mesmo objeto (a tela aberta não perde a referência) */
   }
   if(dirty||(isOpen(ev.part)&&editingNow())){ pending[ev.part]={ev,conflict:dirty}; renderBanner(); return; }
   applyRemote(ev);
@@ -2757,12 +2770,24 @@ function flushPending(){
   });
 }
 function renderBanner(){
-  const bn=$("#netBanner"), keys=Object.keys(pending);
+  const bn=$("#netBanner"), app=$("#app"), keys=Object.keys(pending);
+  /* a faixa aparece em todas as telas: no passômetro, abaixo do cabeçalho; nas demais (Evolução, POCUS…), fixa no topo */
+  if(view==="med"||view==="enf"){ if(bn.parentNode!==app) app.insertBefore(bn,$("main",app)); bn.classList.remove("fixa"); }
+  else { if(bn.parentNode!==document.body) document.body.prepend(bn); bn.classList.add("fixa"); }
   if(!keys.length){ bn.hidden=true; bn.innerHTML=""; return; }
-  const k=keys[0], p=pending[k]; bn.hidden=false; bn.innerHTML="";
-  bn.append(el("span",{},`⚠ ${p.ev.by||"Outro usuário"} atualizou: ${labelOf(k)}.${p.conflict?" Suas alterações nesse item ainda não foram salvas.":""}`),
-    el("button",{class:"btn small",type:"button",onclick:()=>applyRemote(p.ev)},"Carregar a versão atual"));
-  if(p.conflict) bn.append(el("button",{class:"btn small",type:"button",onclick:()=>{ versions[k]=p.ev.v; delete pending[k]; renderBanner(); save(); }},"Manter a minha versão"));
+  const k=keys.find(x=>pending[x].conflict)||keys[0], p=pending[k], mais=keys.length-1; bn.hidden=false; bn.innerHTML="";
+  bn.append(el("span",{},`⚠ ${p.ev.by||"Outro usuário"} atualizou: ${labelOf(k)}.${p.conflict?" Suas alterações nesse item AINDA NÃO FORAM SALVAS.":""}${mais?` (e mais ${mais} ${mais>1?"itens":"item"})`:""}`),
+    el("button",{class:"btn small",type:"button",onclick:()=>{
+      if(p.conflict&&!confirm(`“Carregar a versão atual” APAGA o que foi digitado neste computador em “${labelOf(k)}” e coloca no lugar a versão do outro computador.\n\nPara não perder o seu texto, use “Manter a minha versão”.\n\nCarregar a versão do outro computador mesmo assim?`)) return;
+      applyRemote(p.ev); }},p.conflict?"Carregar a versão do outro computador":"Carregar a versão atual"));
+  if(p.conflict) bn.append(el("button",{class:"btn small primary",type:"button",onclick:()=>{ versions[k]=p.ev.v; delete pending[k]; renderBanner(); save(); pushDirty(true); }},"Manter a minha versão"));
+}
+/* copia a versão nova para dentro do objeto que já existe (sem trocar a referência que a tela aberta usa) */
+function evoEmLugar(a,v){
+  Object.keys(a).forEach(k=>{ if(!(k in v)) delete a[k]; });
+  Object.keys(v).forEach(k=>{ const x=a[k], y=v[k];
+    if(x!==y&&x&&y&&typeof x==="object"&&typeof y==="object"&&!Array.isArray(x)&&!Array.isArray(y)) evoEmLugar(x,y); else a[k]=y; });
+  return a;
 }
 
 /* ---- login ---- */
@@ -3050,6 +3075,7 @@ function showView(v){
   $("#examApp").hidden=v!=="exames";
   $("#culApp").hidden=v!=="cult";
   $("#parApp").hidden=v!=="par";
+  renderBanner();
   $("#evoApp").hidden=v!=="evo";
   if(v==="med"||v==="enf"){
     S=SV[v]; selected=SEL[v]; MAPA[v]=true;
@@ -4886,9 +4912,11 @@ function evoAdmNovo(id){
 function evoAdmDoc(id,criar){
   const n=evoAdmPart(id); if(!n) return null;
   if(!EVO_DOCS[n]&&criar){ EVO_DOCS[n]=evoAdmNovo(id); save(); }
-  const d=EVO_DOCS[n]; if(d){ d.ex=Object.assign(evoExNovo(),d.ex||{}); d.conduta=Object.assign(evoAdmNovo(id).conduta,d.conduta||{}); }
+  const d=EVO_DOCS[n]; if(d){ d.ex=evoCompleta(d.ex,evoExNovo()); d.conduta=evoCompleta(d.conduta,evoAdmNovo(id).conduta); }
   return d||null;
 }
+/* acrescenta só os campos que faltam, no mesmo objeto e sem mudar a ordem: só abrir uma folha não a altera (e não gera gravação nem conflito) */
+function evoCompleta(o,pad){ if(!o||typeof o!=="object"||Array.isArray(o)) o={}; Object.keys(pad).forEach(k=>{ if(!(k in o)) o[k]=pad[k]; }); return o; }
 function evoDocSave(d){ d.upd=Date.now(); save(); }
 /* "Assina como" + troca do médico da folha a qualquer momento (lista de médicos e residentes cadastrados) */
 function evoAssinCtl(d,diur,salvar){
@@ -5313,7 +5341,7 @@ function evoAchaCampo(a){
 }
 /* ---- antes de imprimir: grava e confere; só imprime com tudo salvo (ou com a confirmação de quem imprime) ---- */
 let evoImpLiberado=false, evoImpOcupado=false;
-function evoMotivoNaoSalvo(){ return netDown?"sem conexão com a internet":Object.keys(pending).some(k=>pending[k].conflict)?"outro computador alterou a mesma folha: escolha uma opção na faixa amarela no topo da tela":"o servidor não respondeu"; }
+function evoMotivoNaoSalvo(){ const c=Object.keys(pending).find(k=>pending[k].conflict); return netDown?"sem conexão com a internet":c?"outro computador alterou ao mesmo tempo: "+labelOf(c)+". Escolha uma opção na faixa amarela no topo da tela":"o servidor não respondeu"; }
 function evoSalvaAntes(refaz){
   if(evoImpLiberado){ evoImpLiberado=false; return false; }   /* já gravou: segue para a impressão */
   if(!NET||EVO_CTX) return false;   /* internação encerrada: grava no arquivo (conferido depois da impressão) */
@@ -5349,7 +5377,10 @@ function evoSalvoCtl(n){
     b.disabled=true; b.textContent="Salvando…";
     let ok=false; try{ ok=await gravaJa(10000); }catch(e){}
     b.disabled=false; b.textContent="Salvar no sistema"; evoSalvoPinta();
-    if(ok) toast("✓ Salvo no sistema"); else alert("⚠ Não foi possível salvar agora ("+evoMotivoNaoSalvo()+").\n\nNão feche esta janela. O sistema continua tentando sozinho.");
+    const nn=n==="dia"?EVO.evoKey:n==="iq"?EVO.iqKey:n, folha=!!(nn&&EVO_DOCS[nn]&&synced[nn]===serialize(nn));
+    if(ok) toast("✓ Salvo no sistema");
+    else if(folha) alert("✓ Esta folha está salva no sistema.\n\nMas outro item ainda não foi salvo ("+evoMotivoNaoSalvo()+").");
+    else alert("⚠ Não foi possível salvar agora ("+evoMotivoNaoSalvo()+").\n\nNão feche esta janela. O sistema continua tentando sozinho.");
   }},"Salvar no sistema");
   const w=el("div",{class:"ev-salvo","data-n":n},el("span"),b); setTimeout(evoSalvoPinta,0); return w;
 }
@@ -5673,7 +5704,7 @@ function evoDiaEditor(id){
       el("p",{class:"hint",style:"margin:10px 0 0"},L.length?"Ela começa como cópia da evolução anterior.":evoAdmDoc(id,false)?"Ela começa como cópia do adendo de internação.":"Ela começa em branco (o paciente ainda não tem adendo).")));
     return wrap;
   }
-  d.ex=Object.assign(evoExNovo(),d.ex||{}); d.sv=d.sv||{}; d.rev=d.rev||{}; d.imp=d.imp||{st:"",txt:""}; d.conduta=Object.assign({fixos:{},protos:[],livre:""},d.conduta||{});
+  d.ex=evoCompleta(d.ex,evoExNovo()); d.sv=d.sv||{}; d.rev=d.rev||{}; d.imp=d.imp||{st:"",txt:""}; d.conduta=evoCompleta(d.conduta,{fixos:{},protos:[],livre:""});
   const onCh=()=>{ evoDocSave(d); evoDiaResumo(id,d); }, onRe=()=>{ evoDocSave(d); renderEvo(); };
   const lab=(t,req)=>el("label",{class:"lbl"+(req?" ev-req":"")},t);
   const txt=(o,k,ph,attrs)=>{ const i=el("input",Object.assign({class:"txt",value:o[k]||"",placeholder:ph||""},attrs||{})); i.addEventListener("input",()=>{ o[k]=i.value; onCh(); }); return i; };
