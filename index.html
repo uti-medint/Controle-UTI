@@ -971,7 +971,7 @@ let saveTimer;
 function save(){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(()=>{
-    if(NET){ try{ localStorage.setItem("passometro_ultimoResp",SHARED.ultimoResp||""); }catch(e){} pushDirty(); return; }
+    if(NET){ try{ localStorage.setItem("passometro_ultimoResp",SHARED.ultimoResp||""); }catch(e){} evoRascGuarda(); pushDirty(); return; }
     try{
       localStorage.setItem(STORE_KEY, JSON.stringify(snapshotAll()));
       const t=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -2307,6 +2307,7 @@ function labelOf(n){
   if(n.startsWith("par:")){ const r=getPart(n); return "Parecer médico"+(r?" ("+[r.espec,r.nome].filter(Boolean).join(" · ")+")":""); }
   if(n.startsWith("pac:")){ const b=SV.med.beds.find(x=>x.id===n.slice(4)); return "Identificação, problemas e dispositivos do "+(b?bedLabel(b):n); }
   if(n==="logo") return "Logo";
+  if(n.startsWith("evo:")){ const d=EVO_DOCS[n]; const t=d&&d.tipo==="adm"?"Adendo de internação":d&&d.tipo==="dia"?"Evolução médica":"Folha da Evolução médica"; const q=d&&SV.med.beds.find(b=>bedHasPatient(b)&&pacOf(b.id).pid===d.pid); return t+(q?" ("+bedLabel(q)+")":""); }
   const k=svcOfPart(n), tag=k==="enf"?" (enfermagem)":"";
   if(k&&n.startsWith(PFX[k].bed)){ const b=SV[k].beds.find(x=>x.id===n.slice(PFX[k].bed.length)); return (b?bedLabel(b):n)+tag; }
   if(k&&n===PFX[k].meta) return "Data do passômetro"+tag;
@@ -2379,7 +2380,7 @@ async function pushDirty(force){
         if(n.startsWith("reg:")&&cur){ versions[n]=cur.v; regMerge(getPart(n),cur.value); regPromoteAll(); again=true; continue; }
         if(n.startsWith("list:")&&cur){ versions[n]=cur.v; S.lists[n.slice(5)]=unionList(S.lists[n.slice(5)],cur.value); again=true; continue; }
         /* folhas da Evolução médica: junta campo a campo (o que eu mudei + o que o outro computador mudou) */
-        if(n.startsWith("evo:")&&cur&&cur.value&&synced[n]){ let base=null; try{ base=JSON.parse(synced[n]); }catch(e){}
+        if(n.startsWith("evo:")&&cur&&cur.value){ let base={}; try{ if(synced[n]) base=JSON.parse(synced[n]); }catch(e){}
           if(base){ EVO_DOCS[n]=evoMerge3(base,getPart(n),cur.value); versions[n]=cur.v; synced[n]=JSON.stringify(cur.value); again=true; if(view==="evo") needRender=true; continue; } }
         if(cur){ pending[n]={ev:{part:n,v:cur.v,value:cur.value,by:cur.by},conflict:true}; renderBanner(); }
         continue;
@@ -2392,6 +2393,7 @@ async function pushDirty(force){
       }
     }
     if(falha) netError(falha.e,falha.n); else setNet(true,sent);
+    evoRascGuarda();
   } finally { pushing=false; if(again){ const f=againForce; again=false; againForce=false; pushDirty(f); } }
 }
 function applyRemote(ev){
@@ -2406,6 +2408,69 @@ function applyRemote(ev){
   else if(view==="par"&&/^(par:|pac:)/.test(ev.part)) rerenderActive();
   else if(view==="evo"&&/^(pac:|bed:|cfgevo:|usr:|evo:|ped:|par:|pocus:)/.test(ev.part)) rerenderActive();
   else if(view==="hub") renderHub();
+}
+/* ============ Proteção contra perda de texto (adendo, evoluções) ============
+   As folhas da Evolução vão ao servidor no máximo 1 vez por minuto. Por isso:
+   - ao imprimir, ao sair e ao trocar de janela o envio é forçado na hora e o resultado é conferido;
+   - o que ainda não chegou ao servidor fica guardado neste navegador e volta no próximo login. */
+function naoEnviadas(){ if(!NET) return []; return partNames().filter(n=>synced[n]!==serialize(n)); }
+function evoNaoEnviadas(){ if(!NET||!EVO.on) return []; return Object.keys(EVO_DOCS).filter(n=>EVO_DOCS[n]&&synced[n]!==serialize(n)); }
+function evoRascKey(){ return "evo_rasc_"+EVO.email; }
+function evoRascGuarda(){
+  if(!NET||!EVO.on||!EVO.email) return;
+  try{
+    const o={}; evoNaoEnviadas().forEach(n=>{ o[n]={v:EVO_DOCS[n],b:synced[n]||"",ts:Date.now()}; });
+    if(Object.keys(o).length) localStorage.setItem(evoRascKey(),JSON.stringify(o)); else localStorage.removeItem(evoRascKey());
+  }catch(e){}
+}
+/* no login: devolve o texto que ficou só neste navegador (fechado antes de enviar) */
+function evoRascRecupera(){
+  let o=null; try{ o=JSON.parse(localStorage.getItem(evoRascKey())||"null"); }catch(e){}
+  if(!o||typeof o!=="object") return;
+  let k=0;
+  Object.keys(o).forEach(n=>{
+    const r=o[n], mine=r&&r.v; if(!n.startsWith("evo:")||!mine||typeof mine!=="object") return;
+    const srv=EVO_DOCS[n];
+    if(srv){
+      let base=null; try{ base=r.b?JSON.parse(r.b):null; }catch(e){}
+      const out=base?evoMerge3(base,mine,srv):((mine.upd||0)>(srv.upd||0)?mine:srv);
+      if(JSON.stringify(out)!==JSON.stringify(srv)){ EVO_DOCS[n]=out; k++; }
+      return;
+    }
+    if(r.b) return;                       /* já tinha sido gravada e saiu do servidor (internação levada ao arquivo ou apagada) */
+    const pid=String(mine.pid||"");       /* folha nova que nunca chegou ao servidor: volta se o paciente ainda está no leito */
+    if(pid&&SV.med.beds.some(b=>bedHasPatient(b)&&pacOf(b.id).pid===pid)){ EVO_DOCS[n]=mine; k++; }
+  });
+  if(k){ save(); pushDirty(true); setTimeout(()=>alert(`Foi recuperado o texto de ${k} folha${k>1?"s":""} (adendo/evolução) que tinha ficado só neste computador e não tinha chegado ao servidor. Confira e, se for o caso, imprima de novo.`),800); }
+}
+let evoArqSujo=false, evoArqSeq=0;   /* edição de internação encerrada ainda não gravada no arquivo */
+/* força o envio agora (sem esperar o intervalo de 1 minuto) e diz se tudo chegou ao servidor */
+async function gravaJa(ms){
+  if(!NET) return true;
+  const fim=Date.now()+(ms||8000);
+  clearTimeout(saveTimer); evoRascGuarda();
+  while(true){
+    if(!pushing) await Promise.race([pushDirty(true),new Promise(r=>setTimeout(r,Math.max(200,fim-Date.now())))]);
+    if(!naoEnviadas().length&&!evoArqSujo) return true;
+    if(Date.now()>=fim) return false;
+    await new Promise(r=>setTimeout(r,500));
+  }
+}
+/* depois de imprimir uma folha: confere se ela foi mesmo salva; se não, avisa em voz alta */
+let evoConfT=null;
+function evoConfirmaGravacao(){
+  clearTimeout(evoConfT);
+  evoConfT=setTimeout(async()=>{
+    const ok=await gravaJa(12000);
+    if(ok){ toast("✓ Folha impressa e salva no sistema"); return; }
+    alert("⚠ ATENÇÃO: a folha foi impressa, mas o texto AINDA NÃO FOI SALVO no sistema"+(netDown?" (sem conexão com a internet)":Object.keys(pending).some(k=>pending[k].conflict)?" (outro computador alterou a mesma folha: escolha uma opção na faixa amarela no topo da tela)":"")+".\n\nNão feche esta janela e não saia do sistema até aparecer “Sincronizado” no topo. O sistema continua tentando sozinho.");
+  },300);
+}
+/* botões “Sair”: só desconecta depois de enviar tudo (ou com confirmação) */
+async function sairSalvando(){
+  const ok=await gravaJa(8000);
+  if(!ok&&!confirm("⚠ Há texto (adendo, evolução ou passômetro) que AINDA NÃO FOI SALVO no sistema"+(netDown?" (sem conexão)":"")+".\n\nSe sair agora, ele fica guardado só neste computador até o próximo login aqui.\n\nSair mesmo assim?")) return;
+  FB.signOut().then(()=>location.reload());
 }
 function onRemote(ev){
   if(ev.value==null) return;
@@ -2545,8 +2610,11 @@ async function netStart(){
   window.addEventListener("online",()=>{ cotaAte=0; setNet(true); pushDirty(); });
   window.addEventListener("offline",()=>setNet(false));
   window.addEventListener("beforeunload",e=>{
-    if(partNames().some(n=>!(pending[n]&&pending[n].conflict)&&synced[n]!==serialize(n))){ e.preventDefault(); e.returnValue=""; }
+    evoRascGuarda();
+    if(evoArqSujo||partNames().some(n=>!(pending[n]&&pending[n].conflict)&&synced[n]!==serialize(n))){ e.preventDefault(); e.returnValue=""; }
   });
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"){ evoRascGuarda(); pushDirty(true); } });
+  window.addEventListener("pagehide",()=>{ evoRascGuarda(); });
   $("#editor").addEventListener("focusout",()=>setTimeout(()=>{
     if(editingNow()) return; flushPending(); if(needRender){ needRender=false; rerenderActive(); }
   },250));
@@ -4337,6 +4405,8 @@ async function evoInit(u){
     EVO.eu=EVO.compart?evoQuemGet():email;
     /* configurações ainda não gravadas no Firebase: usa os valores padrão sem enviá-los (só vão quando alguém editar) */
     EVO_PARTS.forEach(n=>{ if(versions[n]===undefined) synced[n]=serialize(n); });
+    Object.keys(EVO_DOCS).forEach(n=>{ if(versions[n]!==undefined&&synced[n]===undefined) synced[n]=serialize(n); });   /* folhas carregadas antes do login da Evolução: base para juntar conflitos */
+    evoRascRecupera();
     evoPerfilRefresh();
     evoIdxCarrega(); setTimeout(evoIdSync,2500); setInterval(evoIdSync,60000);
     if(EVO.oculto) return;
@@ -4448,7 +4518,7 @@ function evoBoasVindas(trocar){
       el("div",{class:"bv-opts"},cards),
       el("div",{class:"bv-go"},go,
         trocar&&(!EVO.compart||evoQuemAtivo())?el("button",{class:"btn",type:"button",onclick:()=>ov.remove()},"Cancelar")
-              :EVO.compart?null:el("span",{class:"bv-alt"},"Não é você? ",el("button",{type:"button",onclick:()=>FB.signOut().then(()=>location.reload())},"Entrar com outro usuário"))),
+              :EVO.compart?null:el("span",{class:"bv-alt"},"Não é você? ",el("button",{type:"button",onclick:()=>sairSalvando()},"Entrar com outro usuário"))),
       errQ,
       el("div",{class:"bv-foot"},EVO.compart?"As folhas saem com a assinatura de quem for escolhido aqui. Depois de 1 hora sem uso, o site pergunta se ainda é a mesma pessoa."
         :noite?"Lembrete: o site desconecta após 1 hora sem uso, para proteger a sua assinatura."
@@ -5625,7 +5695,7 @@ function evoGuardaVersao(d,html){
   evoSnapNaImpressao(d);
   d.impresso=Date.now(); d.impressoPor=EVO.eu;
   d.versoes=(d.versoes||[]).concat([{ts:d.impresso,by:EVO.eu,html:String(html).replace(/<img src="data:[^"]*"/g,'<img data-logo=""')}]).slice(-3);
-  evoDocSave(d);
+  evoDocSave(d); evoConfirmaGravacao();
 }
 /* encolhe a folha A4 dentro da pré-visualização para caber na largura da janela */
 function evoFitIframe(fr){ try{ const w=fr.clientWidth-4, a4=210*96/25.4; if(w>0&&w<a4) fr.contentDocument.body.style.zoom=(w/a4).toFixed(3); }catch(e){} }
@@ -5929,6 +5999,7 @@ function evoAdmImprimir(id,previa,modo){
   }
   $("#printArea").innerHTML=h; window.print();
   const d=evoAdmDoc(id,false); if(d){ evoSnapNaImpressao(d,id); d.impresso=Date.now(); d.versoes=(d.versoes||[]).concat([{ts:Date.now(),by:EVO.eu,html:null}]).slice(-20); evoDocSave(d); }
+  evoConfirmaGravacao();
 }
 
 /* ============ Configurações da Evolução médica (Fase 2) ============
@@ -6616,8 +6687,10 @@ async function evoIntCarrega(pid){
 let evoArqTimer=null;
 function evoIntSalva(int){                    /* mudança numa internação encerrada (saída ou relatório) */
   if(!int.arquivada){ Object.keys(int.docs).forEach(k=>{ EVO_DOCS[k]=int.docs[k]; }); evoDocSave(int.id); return; }
-  int.id.upd=Date.now(); clearTimeout(evoArqTimer);
-  evoArqTimer=setTimeout(async()=>{ try{ const n0=int.n; int.n=await evoArqGrava(int,n0); }catch(e){ toast("Não foi possível gravar no arquivo agora. Tente de novo."); } },1500);
+  int.id.upd=Date.now(); clearTimeout(evoArqTimer); evoArqSujo=true; const meu=++evoArqSeq;
+  const grava=async()=>{ try{ const n0=int.n; int.n=await evoArqGrava(int,n0); if(meu===evoArqSeq) evoArqSujo=false; }
+    catch(e){ if(meu!==evoArqSeq) return; toast("Não foi possível gravar no arquivo agora. Tentando de novo…"); evoArqTimer=setTimeout(grava,10000); } };
+  evoArqTimer=setTimeout(grava,1500);
 }
 /* internações encerradas conhecidas (ainda nos dados do dia ou já no arquivo), sem repetição */
 function evoAltasTodas(){
@@ -7423,7 +7496,7 @@ async function init(){
       netUser=(u.email||"usuário").split("@")[0];
       const shown=(u.email||"").endsWith("@"+USER_DOMAIN)?(u.email||"").split("@")[0]:(u.email||"");
       $("#userInfo").textContent=shown; $("#hubUser").textContent=shown;
-      const sair=()=>FB.signOut().then(()=>location.reload());
+      const sair=()=>sairSalvando();
       ["#bSair","#hubSair"].forEach(q=>{ const b=$(q); b.hidden=false; b.onclick=sair; });
       await netStart();
       await evoInit(u);   /* só faz algo para os logins da lista "teste"; os demais seguem exatamente como antes */
