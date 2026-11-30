@@ -84,6 +84,23 @@ nav.beds .group{font-size:13px;color:var(--muted);padding:10px 8px 4px;font-weig
 .chip.alerta{background:#fbe4e2;color:var(--danger)}
 .chip.pend{background:var(--warn-soft);color:var(--warn)}
 .chip.alta{background:#e6eefb;color:#1d4f9c}
+.chip.dz{background:#c8102e;color:#fff}
+.chip.prep{background:#fde7cf;color:#9a4a00}
+.chip.prepok{background:#e3f4ea;color:#1f6b41}
+.prep-row{display:block;padding:12px}
+.prep-top{display:grid;grid-template-columns:auto minmax(0,1.4fr) 150px 120px minmax(0,1.1fr);gap:10px;align-items:end}
+.prep-ck{margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px 10px}
+.prep-ck .pf-row{grid-template-columns:290px minmax(0,1fr)}
+.prep-det{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.prep-det .txt{width:auto}
+.prep-det .picker{min-width:200px;flex:1}
+.prep-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.prep-act .x-btn{margin-left:auto}
+.hemo-t{min-height:34px;border:1.5px solid var(--line);background:#fff;border-radius:7px;padding:0 10px;font-weight:600;color:var(--muted)}
+.hemo-t.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.av-list{display:flex;flex-direction:column;gap:4px;margin:8px 0 12px}
+.av-list label{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.av-list input{width:18px;height:18px;accent-color:var(--accent);flex:none}
 .chip.readm{background:#fff1c9;color:#8a5a00}.bed-btn .readm-t{font-size:11px;font-weight:700;color:#8a5a00;background:#fff1c9;border-radius:4px;padding:0 4px;margin-left:4px}
 /* mapa */
 .mapa-res{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
@@ -329,6 +346,7 @@ textarea.txt.lines:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
   .tog{padding:8px 14px}
   .tog.sm{min-height:38px}
   .txt,.picker{min-height:44px}
+  .prep-top,.prep-ck .pf-row{grid-template-columns:minmax(0,1fr)!important}
   .grid4,.rowbox,.rowbox.img-row,.rowbox.ic-row,.rowbox.cul-row,.rowbox.exm-row,.rowbox.proc-row,.exm-detail,.atb-row,.out-row,.dev-sites .row{grid-template-columns:minmax(0,1fr)!important}
   .rowbox .x-btn,.atb-row .x-btn,.out-row .x-btn{justify-self:end}
   .xgrid,.xg4{grid-template-columns:minmax(0,1fr)!important}
@@ -759,7 +777,7 @@ const LIST_NAMES = {
   sCVC:"Sítios de CVC", sCDL:"Sítios de CDL", sDreno:"Sítios de dreno",
   achado:"Achados de imagem", sCultura:"Sítios de cultura", germe:"Germes identificados", perfil:"Perfis de antibiograma", medico:"Médicos / residentes",
   npend:"Atualizações, Condutas, Pendências e Observações (enfermagem)", sPA:"Sítios de punção arterial", procOutros:"Procedimentos (outros dispositivos)",
-  sOutros:"Sítios (outros dispositivos)", procP:"Procedimentos pendentes",
+  sOutros:"Sítios (outros dispositivos)", procP:"Procedimentos pendentes", cirurgia:"Cirurgias (aviso de beira leito)",
   examLab:"Exames laboratoriais (livres)", examRx:"Radiografias (livres)", examTc:"Tomografias (livres)", examRm:"Ressonâncias (livres)", examLivre:"Solicitação livre (exames)", espec:"Especialidades (parecer)"
 };
 const DEFAULT_LISTS = {
@@ -785,6 +803,7 @@ const DEFAULT_LISTS = {
   sOutros:["Jugular D","Jugular E","Subclávia D","Subclávia E","Femoral D","Femoral E","Radial D","Radial E","Braço D","Braço E","Tórax D","Tórax E","Abdome"],
   examLab:[], examRx:[], examTc:[], examRm:[], examLivre:[],
   espec:["Cardiologia","Cirurgia geral","Cirurgia vascular","Endocrinologia","Gastroenterologia","Ginecologia e obstetrícia","Hematologia","Infectologia","Nefrologia","Neurocirurgia","Neurologia","Oncologia","Ortopedia","Pneumologia","Psiquiatria","Urologia"],
+  cirurgia:["Cesariana","Histerectomia total abdominal","Histerectomia subtotal","Laparotomia exploradora","Relaparotomia","Curetagem uterina","Drenagem de abscesso","Desbridamento de ferida operatória","Ressutura de parede","Traqueostomia","Embolização de artérias uterinas","Ligadura de artérias hipogástricas"],
   procP:["Passagem de CVC","Passagem de acesso arterial (PAI)","Intubação orotraqueal","Traqueostomia","Drenagem torácica","Paracentese","Toracocentese","Punção lombar","Cateter de hemodiálise","PICC","Passagem de SNE","Endoscopia digestiva alta","Broncoscopia","Retirada de dreno","Curativo extenso"]
 };
 const DEVS=[["svd","SVD"],["sne","SNE"],["gtt","GTT"],["tot","TOT"],["tqt","TQT"],["avp","AVP"],["cvc","CVC"],["cdl","CDL"],["pa","Punção arterial"],["dreno","Dreno"]];
@@ -798,7 +817,7 @@ const N_FIXOS = 17, N_EXTRAS = 4;
    identificação, lista de problemas, dispositivos invasivos e situação do leito ficam em SHARED.pac[idDoLeito]. */
 const PAC_KEYS=["pid","nome","idade","admissao","plano","problemas","disp","dd","ativo","local","junto","pf"];
 const PAC_MOVE=["pid","nome","idade","admissao","plano","problemas","disp","dd","pf","evc","ret","readmOk"];   /* evc = cadastro da Evolução médica (nascimento, sexo, peso…) */
-const SVC_KEYS=["atb","culturas","imagem","pend","condutas","interc","exm","proc","labesp","resp"];
+const SVC_KEYS=["atb","culturas","imagem","pend","condutas","interc","exm","proc","labesp","resp","prep"];
 function uid(){ return Math.random().toString(36).slice(2,10)+Date.now().toString(36); }
 function defaultDisp(){ return {svd:false,sne:false,gtt:false,tot:false,tqt:false,avp:false,prec:{on:false,resp:false,cont:false},cvc:{on:false,sitios:[]},cdl:{on:false,sitios:[]},pa:{on:false,sitios:[]},dreno:{on:false,sitios:[]},outros:[]}; }
 function defaultPac(id){ return {pid:"",nome:"",idade:"",admissao:"",plano:"",problemas:[],disp:defaultDisp(),dd:{},ativo:!String(id).startsWith("E"),local:"",junto:"",pf:defaultPf()}; }
@@ -834,7 +853,7 @@ function absorbLegacy(b){          /* dados antigos (identificação dentro do l
   if(pacPristine(p,b.id)) PAC_KEYS.forEach(k=>{ if(got[k]!==undefined) p[k]=got[k]; });
 }
 function newBed(id, extra){
-  return {id, extra, atb:[], culturas:[], imagem:[], pend:[], condutas:[], interc:[], exm:[], proc:[], labesp:{on:false,exames:[]}, resp:"", upd:null};
+  return {id, extra, atb:[], culturas:[], imagem:[], pend:[], condutas:[], interc:[], exm:[], proc:[], labesp:{on:false,exames:[]}, resp:"", upd:null, prep:[]};
 }
 function precOf(b){ const v=b.disp&&b.disp.prec; return (v&&typeof v==="object")?v:{on:false,resp:false,cont:false}; }
 function precTxt(b){ const v=precOf(b); const a=[]; if(v.resp) a.push("RESPIRATÓRIA"); if(v.cont) a.push("CONTATO"); return a.join(" + "); }
@@ -897,7 +916,7 @@ function fixSvc(b){                /* somente os campos de cada passômetro */
   b.exm=Array.isArray(b.exm)?b.exm:[]; b.proc=Array.isArray(b.proc)?b.proc:[]; b.culturas=(Array.isArray(b.culturas)?b.culturas:[]).map(culFix);
   b.atb=Array.isArray(b.atb)?b.atb:[]; b.pend=Array.isArray(b.pend)?b.pend:[]; b.condutas=Array.isArray(b.condutas)?b.condutas:[];
   b.interc=(Array.isArray(b.interc)?b.interc:[]).map(x=>typeof x==='string'?{nome:x,hora:'',data:''}:{nome:(x&&x.nome)||'',hora:(x&&x.hora)||'',data:(x&&x.data)||''});
-  b.resp=b.resp||''; b.upd=b.upd||null;
+  b.resp=b.resp||''; b.upd=b.upd||null; b.prep=(Array.isArray(b.prep)?b.prep:[]).map(prepFix);
   if(!b.labesp||typeof b.labesp!=='object') b.labesp={on:false,exames:[]};
   b.labesp.on=!!b.labesp.on; b.labesp.exames=Array.isArray(b.labesp.exames)?b.labesp.exames:[];
   if(Array.isArray(b.labesp.itens)&&b.labesp.itens.length){ b.labesp.itens.forEach(n=>{ if(n&&!b.labesp.exames.some(e=>e.nome===n)) b.labesp.exames.push({nome:n,unidade:"",res:[]}); }); }
@@ -1245,7 +1264,7 @@ function juntoSelect(e,valor,excluir,onch){
 function renderNav(){
   const nav=$("#nav"); nav.innerHTML="";
   const mk=b=>{
-    const has=b.nome||b.problemas.length||b.atb.length||b.pend.length||(b.exm||[]).length||(b.proc||[]).length||(S.svc==="med"&&pfAny(b));
+    const has=b.nome||b.problemas.length||b.atb.length||b.pend.length||(b.exm||[]).length||(b.proc||[]).length||(b.prep||[]).length||(S.svc==="med"&&pfAny(b));
     const devs=devEntries(b,S.data).length;
     const inactive=b.extra&&!b.ativo;
     const dd=b.admissao?dayCount(b.admissao):null, np=mapaPend(b);
@@ -1278,7 +1297,7 @@ function abrirMapa(){ MAPA[S.svc]=true; document.body.classList.add("m-ed"); ren
 function mapaAtbs(b){ return (b.atb||[]).filter(a=>a.nome&&!atbInfo(a,S.data||todayISO()).fin); }
 function mapaVM(b){ return devOn(b,"tot")||devOn(b,"tqt"); }
 function mapaPend(b){                   /* pendências abertas: médico = quadro de pendências + outras; enfermagem = exames e procedimentos não realizados */
-  if(S.svc==="enf") return (b.exm||[]).filter(x=>x.nome&&!x.feito).length+(b.proc||[]).filter(x=>x.nome&&!x.feito).length;
+  if(S.svc==="enf") return (b.exm||[]).filter(x=>x.nome&&!x.feito).length+(b.proc||[]).filter(x=>x.nome&&!x.feito).length+prepAbertos(b).filter(x=>prepN(x)<4).length;
   return pfLines(b).length+(b.pend||[]).filter(t=>String(t||"").trim()).length;
 }
 function mapaChips(b,max){
@@ -1291,6 +1310,9 @@ function mapaChips(b,max){
     const ex=(b.exm||[]).filter(x=>x.nome&&!x.feito), pr=(b.proc||[]).filter(x=>x.nome&&!x.feito);
     if(ex.length) out.push(["pend",ex.length===1?ex[0].nome+(ex[0].hora?" "+ex[0].hora:""):ex.length+" exames de imagem"]);
     if(pr.length) out.push(["pend",pr.length===1?pr[0].nome:pr.length+" procedimentos"]);
+    prepAbertos(b).forEach(x=>{ const n=prepN(x), q=prepQuando(x), dz=prepDzTxt(x,ref);
+      if(dz) out.push(["dz","Dieta zero "+dz,"Dieta zero: "+x.nome]);
+      out.push([n===4?"prepok":"prep",n===4?"Preparo OK":"Preparo "+n+"/4",x.nome+(q?" · "+q:"")+(n<4?" · falta: "+prepFaltas(x).join(", "):"")]); });
   } else {
     const n=mapaPend(b); if(n) out.push(["pend",n===1?"1 pendência":n+" pendências"]);
     const al=pfOf(b).alta; if(al) out.push(["alta","Alta prevista "+al+"h"]);
@@ -1310,7 +1332,8 @@ function renderMapa(){
     cnt(occ.filter(b=>b.admissao&&b.admissao===ref).length,"admissões hoje"));
   if(S.svc==="enf"){
     res.append(cnt(occ.reduce((n,b)=>n+(b.exm||[]).filter(x=>x.nome&&!x.feito).length,0),"exames de imagem pendentes"),
-      cnt(occ.reduce((n,b)=>n+(b.proc||[]).filter(x=>x.nome&&!x.feito).length,0),"procedimentos pendentes"));
+      cnt(occ.reduce((n,b)=>n+(b.proc||[]).filter(x=>x.nome&&!x.feito).length,0),"procedimentos pendentes"),
+      cnt(occ.reduce((n,b)=>n+prepAbertos(b).length,0),"preparos programados","","Cirurgias e exames com aviso de beira leito"));
   } else {
     res.append(cnt(occ.filter(mapaVM).length,"em ventilação mecânica","","TOT ou TQT marcado"),cnt(occ.filter(b=>mapaAtbs(b).length).length,"em antibiótico"));
   }
@@ -1591,6 +1614,7 @@ function renderEditor(){
       prCard.append(el("button",{class:"btn",type:"button",onclick:()=>{const x={nome:"",feito:false,data:S.data,hora:"",medico:""};b.proc.push(x);afterChange();renderProc();ordProc(x);}},"+ Adicionar procedimento"));
     }
     renderProc();
+    put("prep",prepCard(b));
     put("pend",listCard("Atualizações, Condutas, Pendências e Observações","npend","pend","Atualizações, condutas, pendências ou observações: clique para ver a lista ou digite uma nova"));
     ed.append(el("p",{class:"hint",id:"updInfo",style:"margin:4px 2px"},updText(b)));
     return;
@@ -1736,6 +1760,12 @@ const DOC_CSS=`
 .pt .pq .qv{color:#777}
 .pt .alta{display:inline-block;margin-top:3pt;padding:1pt 4pt;border:1.5px solid #000;font-weight:bold;font-size:7pt}
 .pt ul.li{margin:0;padding-left:10pt}
+.pt .prq{margin:0 0 6pt;border:1.5px solid #444}
+.pt .prq .qt{font-weight:bold;font-size:7.5pt;text-transform:uppercase;background:#d9e6e3;padding:2pt 5pt;border-bottom:1px solid #444}
+.pt .prq table.prt{border:none}
+.pt .prt th{font-size:7pt}
+.pt .prt td{font-size:7.5pt}
+.pt .prt .pf{color:#c8102e}
 .pt ul.li li{margin:0 0 1pt}
 `;
 function docHead(st,logoSrc,title){
@@ -1778,12 +1808,12 @@ function docBodyEnf(st,logoSrc){
   const rows=ordemLeitos(st.beds).filter(b=>!b.extra||b.ativo).map(b=>{
     const lab=printLab(b,st.beds);
     const dv=devTxt(b,ref);
-    const has=b.nome||precTxt(b)||b.problemas.length||b.pend.length||(b.exm||[]).length||(b.proc||[]).length||dv;
+    const has=b.nome||precTxt(b)||b.problemas.length||b.pend.length||(b.exm||[]).length||(b.proc||[]).length||(b.prep||[]).length||dv;
     if(!has) return `<tr class="vago"><td class="b">${lab}</td><td colspan="6">Vago</td></tr>`;
     const id=`<span class="b">${esc(b.nome)||"—"}</span>${b.idade?"<br>"+esc(b.idade)+" anos":""}${b.admissao?"<br>Adm.: "+fmtDate(b.admissao,true):""}${b.plano?"<br>"+esc(b.plano):""}${precHtml(b)}`;
-    return `<tr><td class="b">${lab}</td><td>${id}</td><td>${list(b.problemas)}</td><td>${dv}</td><td>${exm(b)}</td><td>${proc(b)}</td><td>${list(b.pend)}</td></tr>`;
+    return `<tr><td class="b">${lab}</td><td>${id}</td><td>${list(b.problemas)}</td><td>${dv}</td><td>${exm(b)}</td><td>${proc(b)}${prepDocTxt(b,ref)}</td><td>${list(b.pend)}</td></tr>`;
   }).join("");
-  return `<div class="pt">${docHead(st,logoSrc,"Passômetro de Enfermagem")}
+  return `<div class="pt">${docHead(st,logoSrc,"Passômetro de Enfermagem")}${prepQuadro(st.beds,ref)}
 <table><thead><tr>
 <th style="width:5%">Leito</th><th style="width:13%">Paciente</th><th style="width:15%">Problemas / Hipóteses Diagnósticas</th><th style="width:15%">Dispositivos</th><th style="width:18%">Exames de Imagem pendentes / realizados</th><th style="width:18%">Procedimentos pendentes / realizados</th><th style="width:16%">Atualizações, Condutas, Pendências e Observações</th>
 </tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -1840,6 +1870,203 @@ function docBody(st,logoSrc){
 <table><thead><tr>
 <th style="width:${wd("lei")}">Leito</th><th style="width:${wd("pac")}">Paciente</th><th style="width:${wd("pd")}">Problemas / Dispositivos</th><th style="width:${wd("aci")}">Antibióticos / Culturas / Imagem</th>${anyIc?`<th style="width:${wd("ic")}">Intercorrências</th>`:""}${anyPC?`<th style="width:${wd("pc")}">Pendências / Condutas</th>`:""}
 </tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+/* ============ Preparo para procedimento / exame e aviso de beira leito (só enfermagem) ============
+   Cada leito guarda b.prep: cirurgia ou exame programado, data e hora provável, cirurgião e o checklist
+   (termo, dieta zero, reunião com a família, reserva de hemoconcentrados). Aparece no mapa (selos), no passômetro
+   impresso (quadro "Preparos programados") e sai como aviso A4 paisagem para a cabeceira, um por leito ou em lote. */
+const HEMO=[["ch","CH"],["plq","Plaquetas"],["pfc","PFC"],["crio","Crio"]];
+function prepNovo(){ return prepFix({tipo:"cir",data:S.data||todayISO()}); }
+function prepFix(x){
+  x=x&&typeof x==="object"?x:{};
+  const o=(v,d)=>Object.assign(d,v&&typeof v==="object"?v:{});
+  return {id:x.id||uid(),tipo:x.tipo==="exm"?"exm":"cir",nome:x.nome||"",data:x.data||"",hora:x.hora||"",medico:x.medico||"",termo:!!x.termo,feito:!!x.feito,
+    dz:o(x.dz,{on:false,data:"",hora:""}),reun:o(x.reun,{on:false,data:"",hora:"",medico:""}),
+    hemo:o(x.hemo,{on:false,na:false,ch:false,plq:false,pfc:false,crio:false,qtd:""})};
+}
+function prepAbertos(b){ return (b.prep||[]).filter(x=>x.nome&&!x.feito); }
+function prepOk(x){ return [x.termo,x.dz.on,x.reun.on,x.hemo.on||x.hemo.na]; }
+function prepN(x){ return prepOk(x).filter(Boolean).length; }
+function prepFaltas(x){ const n=["termo","dieta zero","reunião com a família","hemoconcentrados"]; return prepOk(x).map((v,i)=>v?"":n[i]).filter(Boolean); }
+function prepQuando(x){ return [fmtDate(x.data),x.hora].filter(Boolean).join(" "); }
+function prepDzTxt(x,ref){ const z=x.dz; if(!z.data&&!z.hora) return "";
+  return (z.data&&z.data!==ref?fmtDate(z.data)+" ":"")+(z.hora||""); }
+function prepHemoTxt(x){ const h=x.hemo, t=HEMO.filter(([k])=>h[k]).map(([,l])=>l).join(", "); return [t,h.qtd.trim()].filter(Boolean).join(" · "); }
+const tipoTxt=x=>x.tipo==="exm"?"Exame":"Cirurgia";
+
+/* --- cartão na ficha do leito --- */
+function prepCard(b){
+  const card=el("div",{class:"card"});
+  const chk=(lbl,val,on)=>el("label",{class:"pf-chk"},el("input",{type:"checkbox",...(val?{checked:""}:{}),onchange:e=>on(e.target.checked)}),lbl);
+  const inp=(type,val,set,lbl,w,ph)=>el("input",{class:"txt",type,value:val||"","aria-label":lbl,placeholder:ph||"",style:w?"width:"+w:"",oninput:e=>{ set(e.target.value); afterChange(); }});
+  function render(){
+    card.innerHTML="";
+    card.append(el("h3",{},"Preparo para cirurgia / exame (aviso de beira leito)"));
+    if(!b.prep.length) card.append(el("p",{class:"hint"},"Nenhum preparo programado. Use para cirurgias e exames que precisam de termo, dieta zero, conversa com a família ou reserva de sangue. Sai no mapa e no aviso impresso para a cabeceira."));
+    b.prep.forEach((x,i)=>{
+      const re=()=>{ afterChange(); render(); };
+      const n=prepN(x);
+      const top=el("div",{class:"prep-top"},
+        el("div",{},el("label",{class:"lbl"},"Tipo"),el("div",{class:"seg",role:"group","aria-label":"Tipo"},...[["cir","Cirurgia"],["exm","Exame"]].map(([k,l])=>
+          el("button",{type:"button","aria-pressed":x.tipo===k?"true":"false",class:x.tipo===k?"on":"",onclick:()=>{ x.tipo=k; re(); }},l)))),
+        el("div",{},el("label",{class:"lbl"},x.tipo==="exm"?"Exame":"Cirurgia / procedimento"),picker({key:x.tipo==="exm"?"imagem":"cirurgia",single:true,placeholder:"Escolher ou digitar",get:()=>x.nome,set:v=>{x.nome=v;}})),
+        el("div",{},el("label",{class:"lbl"},"Data provável"),inp("date",x.data,v=>x.data=v,"Data provável")),
+        el("div",{},el("label",{class:"lbl"},"Hora provável"),inp("time",x.hora,v=>x.hora=v,"Hora provável")),
+        el("div",{},el("label",{class:"lbl"},x.tipo==="exm"?"Médico responsável":"Cirurgião"),picker({key:"medico",single:true,placeholder:"Escolher ou digitar o nome",get:()=>x.medico,set:v=>{x.medico=v;}})));
+      const ck=el("div",{class:"prep-ck"},
+        el("div",{class:"pf-row"},chk("Termo de autorização assinado",x.termo,v=>{ x.termo=v; re(); }),el("span",{})),
+        el("div",{class:"pf-row"},chk("Dieta zero iniciada",x.dz.on,v=>{ x.dz.on=v; re(); }),
+          el("div",{class:"prep-det"},el("span",{class:"hint",style:"margin:0"},"a partir de"),inp("date",x.dz.data,v=>x.dz.data=v,"Dieta zero: data"),inp("time",x.dz.hora,v=>x.dz.hora=v,"Dieta zero: hora"))),
+        el("div",{class:"pf-row"},chk("Reunião com familiares realizada",x.reun.on,v=>{ x.reun.on=v; re(); }),
+          x.reun.on?el("div",{class:"prep-det"},inp("date",x.reun.data,v=>x.reun.data=v,"Reunião: data"),inp("time",x.reun.hora,v=>x.reun.hora=v,"Reunião: hora"),
+            picker({key:"medico",single:true,placeholder:"Médico",get:()=>x.reun.medico,set:v=>{x.reun.medico=v;}})):el("span",{})),
+        el("div",{class:"pf-row"},chk("Reserva de hemoconcentrados solicitada",x.hemo.on,v=>{ x.hemo.on=v; if(v) x.hemo.na=false; re(); }),
+          el("div",{class:"prep-det"},
+            ...(x.hemo.na?[]:HEMO.map(([k,l])=>el("button",{type:"button",class:"hemo-t"+(x.hemo[k]?" on":""),"aria-pressed":x.hemo[k]?"true":"false",onclick:()=>{ x.hemo[k]=!x.hemo[k]; re(); }},l))),
+            x.hemo.na?null:inp("text",x.hemo.qtd,v=>x.hemo.qtd=v,"Quantidade","170px","Qtd. (ex.: 2 CH)"),
+            el("label",{class:"pf-chk",style:"font-weight:500"},el("input",{type:"checkbox",...(x.hemo.na?{checked:""}:{}),onchange:e=>{ x.hemo.na=e.target.checked; if(x.hemo.na) x.hemo.on=false; re(); }}),"Não se aplica"))));
+      const act=el("div",{class:"prep-act"},
+        el("span",{class:"chip "+(n===4?"prepok":"prep")},n===4?"Preparo OK":"Preparo "+n+"/4"),
+        el("button",{class:"btn small",type:"button",title:"Imprimir o aviso para a cabeceira",onclick:()=>{ if(x.nome) doPrintAvisos([{b,x}],false); else toast("Escolha primeiro a cirurgia ou o exame"); }},"🖨 Imprimir aviso"),
+        el("button",{type:"button",class:"anest feito"+(x.feito?" on":""),"aria-pressed":!!x.feito,title:"Marque quando a cirurgia ou o exame for realizado: sai do mapa e dos avisos",
+          onclick:()=>{ x.feito=!x.feito; re(); }},el("span",{"aria-hidden":"true"},x.feito?"✔":"○"),x.feito?"Realizado":"Não realizado"),
+        el("button",{class:"x-btn",type:"button","aria-label":"Remover preparo",onclick:()=>{ if(confirm("Remover este preparo?")){ b.prep.splice(i,1); re(); } }},"×"));
+      card.append(el("div",{class:"rowbox prep-row"},top,ck,act));
+    });
+    card.append(el("button",{class:"btn",type:"button",onclick:()=>{ b.prep.push(prepNovo()); afterChange(); render(); }},"+ Adicionar preparo"));
+  }
+  render();
+  return card;
+}
+
+/* --- passômetro de enfermagem impresso --- */
+function prepDocTxt(b,ref){
+  return prepAbertos(b).map(x=>{ const q=prepQuando(x), n=prepN(x), dz=prepDzTxt(x,ref);
+    return `<div class="atb"><b>${tipoTxt(x)}: ${esc(x.nome)}</b>${q?" – "+q:""}${x.medico?" · "+esc(x.medico):""}<br>Preparo ${n}/4${n<4?" (falta: "+prepFaltas(x).join(", ")+")":""}${dz?" · <b>dieta zero "+esc(dz)+"</b>":""}</div>`; }).join("");
+}
+function prepLinhas(beds){
+  const out=[]; ordemLeitos(beds).filter(b=>!b.extra||b.ativo).forEach(b=>prepAbertos(b).forEach(x=>out.push({b,x})));
+  return out.sort((a,c)=>ordDataHora(a.x,c.x));
+}
+function prepTabela(itens,beds,ref){
+  const falta='<b class="pf">falta</b>';
+  const tr=({b,x})=>{ const z=x.dz, r=x.reun, h=x.hemo;
+    return `<tr><td class="b">${printLab(b,beds)}</td><td>${esc(b.nome||"")}</td><td><b>${esc(x.nome)}</b><br>${tipoTxt(x)}</td><td>${prepQuando(x)}</td><td>${esc(x.medico||"")}</td>`
+      +`<td>${x.termo?"✓":falta}</td>`
+      +`<td>${z.on?"✓ "+esc(prepDzTxt(x,ref)):(z.data||z.hora?"prevista "+esc(prepDzTxt(x,ref))+"<br>"+falta:falta)}</td>`
+      +`<td>${r.on?"✓ "+[fmtDate(r.data),r.hora].filter(Boolean).join(" ")+(r.medico?"<br>"+esc(r.medico):""):falta}</td>`
+      +`<td>${h.na?"não se aplica":h.on?"✓ "+esc(prepHemoTxt(x)):falta}</td></tr>`; };
+  return `<table class="prt"><thead><tr><th style="width:5%">Leito</th><th style="width:14%">Paciente</th><th style="width:18%">Cirurgia / exame</th><th style="width:9%">Data / hora</th><th style="width:12%">Cirurgião / médico</th><th style="width:7%">Termo</th><th style="width:10%">Dieta zero</th><th style="width:12%">Reunião família</th><th style="width:13%">Hemoconcentrados</th></tr></thead><tbody>${itens.map(tr).join("")}</tbody></table>`;
+}
+function prepQuadro(beds,ref){
+  const it=prepLinhas(beds); if(!it.length) return "";
+  return `<div class="prq"><div class="qt">Preparos programados (cirurgias e exames)</div>${prepTabela(it,beds,ref)}</div>`;
+}
+
+/* --- aviso de beira leito (A4 paisagem) e folha de conferência --- */
+const AVISO_CSS=`
+.av,.cf{font-family:Calibri,Arial,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-after:page}
+#printArea>:last-child{break-after:auto}
+.av{width:281mm;height:192mm;box-sizing:border-box;padding:1mm 2mm;display:flex;flex-direction:column;gap:4mm;overflow:hidden}
+.av .hd,.cf .hd{display:flex;justify-content:space-between;align-items:center;gap:6mm;border-bottom:2pt solid #000;padding-bottom:2mm}
+.av .br,.cf .br{display:flex;align-items:center;gap:4mm}
+.av .br img{height:15mm;width:auto}
+.cf .br img{height:11mm;width:auto}
+.av .br b{font-size:17pt;font-weight:900}
+.cf .br b{font-size:15pt;font-weight:900}
+.av .imp,.cf .imp{font-size:10pt;white-space:nowrap}
+.av .when{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:6mm;align-items:end}
+.av .lab{font-size:9.5pt;font-weight:700;color:#444}
+.av .big{font-size:27pt;font-weight:900;line-height:1.05}
+.av .mid{font-size:19pt;font-weight:700;line-height:1.15}
+.av .zero{border:2.5pt solid #000;border-radius:2mm;display:flex;flex-wrap:wrap;align-items:center;gap:3mm 6mm;padding:3mm 5mm;background:repeating-linear-gradient(-45deg,#fff 0 3mm,#e4e4e4 3mm 6mm)}
+.av .zero .t{font-size:30pt;font-weight:900;background:#000;color:#fff;padding:1mm 4mm;line-height:1.05}
+.av .zero .v{font-size:20pt;font-weight:700;background:#fff;padding:1mm 3mm}
+.av .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;flex:1;min-height:0}
+.av .tile{border:2pt solid #000;border-radius:2mm;padding:4mm;display:flex;flex-direction:column;gap:2.5mm;font-size:12pt;overflow:hidden}
+.av .tile.no{border-style:dashed}
+.av .st{align-self:flex-start;background:#000;color:#fff;font-weight:900;font-size:13pt;padding:1mm 3mm;border-radius:1mm}
+.av .tile b{font-size:14pt;line-height:1.2}
+.av .mk{display:flex;align-items:center;gap:2.5mm;font-weight:900;font-size:13pt}
+.av .sq{width:8mm;height:8mm;border:2pt solid #000;flex:none;box-sizing:border-box}
+.av .op{display:flex;flex-wrap:wrap;gap:1.5mm 4mm;font-size:11pt}
+.av .op span{display:inline-flex;align-items:center;gap:1.5mm}
+.av .op i{display:inline-block;width:4.2mm;height:4.2mm;border:1.2pt solid #000;font-style:normal;font-size:9pt;line-height:4.2mm;text-align:center;font-weight:900;box-sizing:border-box}
+.av .fl{font-size:11.5pt;line-height:2.15}
+.av .bl{display:inline-block;border-bottom:1pt solid #000;min-width:22mm;height:5mm;vertical-align:baseline}
+.av .bl.w{min-width:38mm}
+.av .ft,.cf .ft{font-size:9pt;color:#333;border-top:1pt solid #999;padding-top:1.5mm;display:flex;justify-content:space-between;gap:6mm}
+.cf{width:281mm}
+.cf .hd{margin-bottom:3mm}
+.prt{width:100%;border-collapse:collapse;table-layout:fixed}
+.prt th{background:#d9e6e3;border:1px solid #444;font-size:8.5pt;padding:3pt;text-align:left}
+.prt td{border:1px solid #444;font-size:9pt;padding:3pt;vertical-align:top;word-wrap:break-word}
+.prt tr{break-inside:avoid}
+.prt .b{font-weight:bold}
+.prt .pf{color:#c8102e}
+.cf .prt td{font-size:10.5pt;padding:4pt}
+.cf .prt th{font-size:9.5pt}
+`;
+function logoAviso(){ return S.logo||"icons/icon-192.png"; }
+function quemImprime(){ const u=$("#userInfo"); return (u&&u.textContent.trim())||""; }
+function agoraTxt(){ return new Date().toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}); }
+function avisoHtml(b,x,beds){
+  const ref=S.data||todayISO(), z=x.dz, r=x.reun, h=x.hemo;
+  const bl=w=>`<span class="bl${w?" w":""}"></span>`;
+  const feito=(tit,det)=>`<div class="tile"><span class="st">✓ FEITO</span><b>${tit}</b>${det?`<span>${det}</span>`:""}</div>`;
+  const pend=(tit,corpo)=>`<div class="tile no"><span class="mk"><span class="sq"></span>Feito</span><b>${tit}</b>${corpo}</div>`;
+  const dzTxt=[fmtDate(z.data),z.hora].filter(Boolean);
+  const ops=HEMO.map(([k,l])=>`<span><i>${h[k]?"✕":""}</i>${l}</span>`).join("")+`<span><i></i>Não se aplica</span>`;
+  const tiles=[
+    x.termo?feito("Termo de autorização assinado","Marcado no sistema"):pend("Termo de autorização assinado",`<div class="fl">Em ${bl()}<br>Rubrica ${bl(1)}</div>`),
+    z.on?feito("Dieta zero iniciada",[fmtDate(z.data),z.hora?"às "+z.hora:""].filter(Boolean).join(" ")):pend("Dieta zero iniciada",`<div class="fl">Em ${bl()}<br>às ${bl()}<br>Rubrica ${bl(1)}</div>`),
+    r.on?feito("Reunião com familiares",[r.data?fmtDate(r.data)+(r.hora?" às "+r.hora:""):r.hora,esc(r.medico)].filter(Boolean).join("<br>")):pend("Reunião com familiares",`<div class="fl">Em ${bl()}<br>às ${bl()}<br>Médico ${bl(1)}<br>Rubrica ${bl(1)}</div>`),
+    h.na?`<div class="tile"><span class="st">NÃO SE APLICA</span><b>Reserva de hemoconcentrados</b></div>`
+      :h.on?feito("Reserva de hemoconcentrados solicitada",esc(prepHemoTxt(x))):pend("Reserva de hemoconcentrados solicitada",`<div class="op">${ops}</div><div class="fl">Qtd. ${h.qtd.trim()?"<b>"+esc(h.qtd.trim())+"</b>":bl()}<br>Rubrica ${bl(1)}</div>`)
+  ].join("");
+  const id=`${esc(bedLabel(b,beds))} · ${esc(b.nome||"")}${b.idade?", "+esc(b.idade)+" anos":""}`;
+  const zv=dzTxt.length?`a partir de ${z.data?fmtDate(z.data):bl()} às ${z.hora||bl()}`:`a partir de ${bl()} às ${bl()}`;
+  const quem=quemImprime();
+  return `<div class="av"><div class="hd"><span class="br"><img src="${logoAviso()}" alt=""><b>${esc(S.unit||"UTI")} · ${id}</b></span><span class="imp">Impresso ${agoraTxt()}</span></div>
+<div class="when"><div><div class="lab">${x.tipo==="exm"?"EXAME":"CIRURGIA"}</div><div class="big">${esc(x.nome)}</div></div>
+<div><div class="lab">DATA E HORA PROVÁVEL</div><div class="mid">${[fmtDate(x.data),x.hora].filter(Boolean).join(" · ")||bl()+" · "+bl()}</div></div>
+<div><div class="lab">${x.tipo==="exm"?"MÉDICO":"CIRURGIÃO"}</div><div class="mid">${esc(x.medico)||bl(1)}</div></div></div>
+<div class="zero"><span class="t">DIETA ZERO</span><span class="v">${zv}</span></div>
+<div class="tiles">${tiles}</div>
+<div class="ft"><span>${quem?"Impresso por "+esc(quem):"&nbsp;"}</span><span>Ao completar à mão, lançar também no passômetro · retirar após o procedimento</span></div></div>`;
+}
+function conferenciaHtml(itens){
+  const ref=S.data||todayISO(), quem=quemImprime();
+  return `<div class="cf"><div class="hd"><span class="br"><img src="${logoAviso()}" alt=""><b>${esc(S.unit||"UTI")} · Preparos programados – conferência</b></span><span class="imp">Passômetro de ${fmtDate(ref,true)} · impresso ${agoraTxt()}</span></div>
+${prepTabela(itens,S.beds,ref)}<div class="ft" style="margin-top:3mm"><span>${quem?"Impresso por "+esc(quem):"&nbsp;"}</span><span>${itens.length} aviso(s) nas próximas páginas</span></div></div>`;
+}
+function doPrintAvisos(itens,conf){
+  if(!itens.length){ toast("Nenhum aviso para imprimir"); return; }
+  const pa=$("#printArea");
+  pa.innerHTML=`<style>${AVISO_CSS}</style>`+(conf?conferenciaHtml(itens):"")+itens.map(({b,x})=>avisoHtml(b,x,S.beds)).join("");
+  const imgs=[...pa.querySelectorAll("img")];
+  let ok=false; const go=()=>{ if(ok) return; ok=true; window.print(); };
+  Promise.all(imgs.map(i=>i.complete?1:new Promise(r=>{ i.onload=i.onerror=r; }))).then(go);
+  setTimeout(go,1500);                   /* não espera a logo para sempre */
+}
+function avisosModal(){
+  const ref=S.data||todayISO(), lim=new Date(ref+"T12:00:00"); lim.setDate(lim.getDate()+2);
+  const ate=new Date(lim-lim.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const itens=prepLinhas(S.beds).map(o=>Object.assign(o,{sel:!o.x.data||o.x.data<=ate}));
+  let close;
+  const conf=el("input",{type:"checkbox",checked:""});
+  const body=el("div",{});
+  if(!itens.length){
+    body.append(el("p",{class:"hint"},"Nenhum preparo programado. Cadastre no leito, no cartão “Preparo para cirurgia / exame”."));
+  } else {
+    body.append(el("p",{class:"hint"},"Escolha os avisos. Já vêm marcados os de hoje até "+fmtDate(ate)+" (48 h) e os sem data. Sai um aviso A4 paisagem por cirurgia ou exame."),
+      el("div",{class:"av-list"},...itens.map(o=>{ const n=prepN(o.x);
+        return el("label",{},el("input",{type:"checkbox",...(o.sel?{checked:""}:{}),onchange:e=>{ o.sel=e.target.checked; }}),
+          el("span",{style:"flex:1"},el("b",{},bedLabel(o.b)+" · "),(o.b.nome||"")+" — "+o.x.nome+(prepQuando(o.x)?" · "+prepQuando(o.x):"")),
+          el("span",{class:"chip "+(n===4?"prepok":"prep")},n===4?"Preparo OK":"Preparo "+n+"/4")); })),
+      el("label",{class:"pf-chk"},conf,"Incluir folha de conferência (lista com o que falta)"));
+  }
+  close=openModal("Avisos de beira leito",body,itens.length?[el("button",{class:"btn primary",type:"button",style:"margin-right:8px",onclick:()=>{ const sel=itens.filter(o=>o.sel); if(!sel.length){ toast("Marque ao menos um aviso"); return; } close(); doPrintAvisos(sel,conf.checked); }},"Imprimir")]:null);
 }
 function doPrint(){
   $("#printArea").innerHTML=`<style>${DOC_CSS}</style>`+docBody(S);
@@ -1969,7 +2196,8 @@ function printModal(){
     el("div",{style:"display:flex;gap:10px;flex-wrap:wrap"},
       el("button",{class:"btn primary",type:"button",onclick:()=>{ close(); doPrint(); }},"Passômetro completo"),
       el("button",{class:"btn",type:"button",onclick:()=>{ close(); doPrintLista(); }},"Lista de pacientes"),
-      S.svc==="med"?el("button",{class:"btn",type:"button",onclick:()=>{ close(); doPrintMapa(); }},"Mapa da UTI"):null));
+      S.svc==="med"?el("button",{class:"btn",type:"button",onclick:()=>{ close(); doPrintMapa(); }},"Mapa da UTI"):null,
+      S.svc==="enf"?el("button",{class:"btn",type:"button",onclick:()=>{ close(); avisosModal(); }},"Avisos de beira leito"):null));
   close=openModal("Imprimir",body);
 }
 function download(name,blob){
@@ -2010,7 +2238,7 @@ function logoModal(){
 
 /* ============ Transferência de leito ============ */
 function bedHasPatient(b){
-  return !!(b.nome||b.problemas.length||b.atb.length||(b.culturas||[]).length||b.imagem.length||b.pend.length||b.condutas.length||(b.interc||[]).length||(b.exm||[]).length||(b.proc||[]).length||labEspTxt(b)||((b.disp&&b.disp.outros)||[]).length||DEVS.some(([k])=>devOn(b,k))||pfAny(b));
+  return !!(b.nome||b.problemas.length||b.atb.length||(b.culturas||[]).length||b.imagem.length||b.pend.length||b.condutas.length||(b.interc||[]).length||(b.exm||[]).length||(b.proc||[]).length||(b.prep||[]).length||labEspTxt(b)||((b.disp&&b.disp.outros)||[]).length||DEVS.some(([k])=>devOn(b,k))||pfAny(b));
 }
 function movePatient(a,b,swap){
   const ia=a.id, ib=b.id, now=Date.now();
@@ -2653,7 +2881,7 @@ function hubIni(t){ return new Date(t.data+"T"+(t.tipo==="D"?"07:00":"19:00")).g
 /* passômetro (médico ou enfermagem): leitos ocupados e quantos foram alterados desde o início do plantão (07h ou 19h) */
 function hubPass(svc){ const t=evoTurno(), ini=hubIni(t), beds=(SV[svc].beds||[]).filter(b=>b.nome); return {n:beds.length,ok:beds.filter(b=>(b.upd||0)>=ini).length}; }
 function hubResumo(){
-  const t=evoTurno(), beds=SV.med.beds.filter(b=>b.nome);
+  const t=evoTurno(), beds=evoOcupados();
   const st=beds.map(b=>evoStatus(b.id,evoDiaPart(b.id,t)).k), feitas=st.filter(k=>k==="imp"||k==="pronta").length;
   const aberto=xd&&xd.leito&&(xd.lab.sel.length||xd.lab.gaso||(xd.lab.livres||[]).length||xd.img.length||xd.livre.length)?xd.leito:"";
   return {t,n:beds.length,feitas,passOk:hubPass("med").ok,aberto,ult:SHARED.ped[0]||null,parPend:SHARED.par.filter(r=>!parRespondido(r)).length};
@@ -2682,7 +2910,7 @@ function hubSaud(){
   const nome=!p?"":p.generico?(p.grupo==="enf"?"equipe de enfermagem":String(p.trat||"").toLowerCase()):evoTratamento(p);
   const tit=mad?(p&&!p.generico?(p.sexo==="F"?"Bem-vinda":"Bem-vindo"):"Boas-vindas")+", colega da madrugada"
     :(h<12?"Bom dia":h<18?"Boa tarde":"Boa noite")+(nome?", "+nome:"");
-  const t=evoTurno(), n=SV.med.beds.filter(b=>b.nome).length;
+  const t=evoTurno(), n=evoOcupados().length;
   const dia=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
   const sub=[mad&&nome&&!p.generico?nome:"","Plantão "+(t.tipo==="D"?"diurno":"noturno"),dia,n?(n+(n>1?" pacientes internados":" paciente internado")):"nenhum paciente internado"].filter(Boolean).join(" · ");
   return {tit,sub,mad};
@@ -4466,7 +4694,7 @@ function evoBoasVindas(trocar){
   const lead=noite
     ?`Seja muito ${vind} ao plantão. A noite na UTI pede cuidado e atenção — e a equipe conta com você. Bom trabalho e um plantão tranquilo!`
     :"Que bom ter você com a gente hoje. Obrigado por cuidar dos nossos pacientes e das famílias deles — o seu plantão faz diferença na vida de muita gente.";
-  const ocup=SV.med.beds.filter(b=>b.nome);
+  const ocup=evoOcupados();
   const ontem=(()=>{ const x=new Date(); x.setDate(x.getDate()-1); return new Date(x-x.getTimezoneOffset()*60000).toISOString().slice(0,10); })();
   const adm=ocup.filter(b=>b.admissao&&b.admissao>=ontem).length, alta=ocup.filter(b=>pfOf(b).alta==="24").length;
   let esc0=op.ops[0].id; { const t=evoTurnoGet(); if(trocar&&t&&op.ops.some(o=>o.id===t.tipo)) esc0=t.tipo; }
@@ -5827,7 +6055,7 @@ function evoPar24(){
   return f.getHours()===7?[{tipo:"D",data:iso(ant)},{tipo:"N",data:iso(ant)}]:[{tipo:"N",data:iso(ant)},{tipo:"D",data:iso(f)}];
 }
 function evoPainel(){
-  const t=evoTurno(), beds=SV.med.beds.filter(b=>b.nome), par=evoPar24();
+  const t=evoTurno(), beds=evoOcupados(), par=evoPar24();
   const st=beds.map(b=>({b,n:evoDiaPart(b.id,t),s:evoStatus(b.id,evoDiaPart(b.id,t))}));
   const cnt=k=>st.filter(x=>x.s.k===k).length;
   const pend24=par?beds.flatMap(b=>par.map(tt=>evoDiaPart(b.id,tt))).filter(n=>EVO_DOCS[n]&&!EVO_DOCS[n].impresso):[];
@@ -5844,7 +6072,7 @@ function evoPainel(){
   return box;
 }
 function evoImprimirModal(){
-  const t=evoTurno(), beds=SV.med.beds.filter(b=>b.nome), par=evoPar24();
+  const t=evoTurno(), beds=evoOcupados(), par=evoPar24();
   const pronta=(id,n)=>EVO_DOCS[n]&&!evoDiaFaltam(id,EVO_DOCS[n]).length;
   const rot=tt=>`${tt.tipo==="D"?"diurno":"noturno"} de ${fmtDate(tt.data)}`;
   const ops=[];
@@ -6664,7 +6892,7 @@ function evoIdSync(){
   if(!EVO.on) return;
   bolArquivar();
   const presentes=new Set();
-  SV.med.beds.filter(b=>b.nome).forEach(b=>{
+  evoOcupados().forEach(b=>{
     const p=pacOf(b.id); if(!p.pid) return; presentes.add(p.pid);
     const k=evoIdKey(p.pid), s=evoSnap(b), cur=EVO_DOCS[k];
     if(!cur){ EVO_DOCS[k]={tipo:"id",pid:p.pid,leito:b.id,pac:s.pac,bed:s.bed,criado:Date.now(),upd:Date.now()}; save(); return; }
@@ -7371,7 +7599,7 @@ function renderEvo(){
   root.innerHTML="";
   requestAnimationFrame(()=>{ const s=root.querySelector("section.editor"); if(s) s.scrollTop=scroll; });
   if(!EVO.on){ root.append(el("p",{style:"padding:30px"},"Acesso restrito aos logins em teste.")); return; }
-  const beds=SV.med.beds.filter(b=>b.nome);
+  const beds=evoOcupados();
   if(EVO.sel&&!beds.some(b=>b.id===EVO.sel)) EVO.sel=null;
   const cfg=EVO.mode==="cfg", bol=EVO.mode==="bol", pa=EVO.mode==="arq";
   setTimeout(rolarBotoes,0);
@@ -7393,6 +7621,8 @@ function renderEvo(){
   root.append(el("main",{},evoNav(beds),el("section",{class:"editor"},el("div",{class:"editor-inner",id:"evoEditor"},evoEditor())),
     gb?evoGavRail(gb):null,gb&&EVO.gav?evoGavDrawer(gb):null));
 }
+/* pacientes internados na ordem dos leitos, cada extra logo abaixo do leito a que está junto (5A, 5B); extras soltos no fim */
+function evoOcupados(){ return ordemLeitos(SV.med.beds).filter(b=>b.nome); }
 function evoNav(beds){
   const nav=el("nav",{class:"beds"},
     el("button",{class:"ev-home"+(!EVO.sel&&!EVO.arq?" active":""),type:"button",title:"Voltar à tela inicial: leitos vagos, painel do plantão e saídas recentes",onclick:()=>{ EVO.sel=null; EVO.arq=null; EVO.arqEd=null; EVO.arqVolta=false; evoTopo(); renderEvo(); },html:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Painel do plantão'}),
@@ -7507,10 +7737,14 @@ function evoEditor(){
   const imcOut=el("div",{class:"ev-calc"});
   const atualizaIMC=()=>{ const v=evoIMC(c); imcOut.innerHTML=""; imcOut.append(v?v:el("small",{},"calculado")); };
   atualizaIMC();
+  /* nome: o mesmo do cadastro do leito (muda também nos passômetros e no POCUS); não pode ficar vazio */
+  const nomeIn=el("input",{class:"txt",type:"text",value:p.nome||"",autocomplete:"off","aria-label":"Nome do paciente",placeholder:"Nome completo"});
+  nomeIn.addEventListener("input",()=>{ const v=nomeIn.value.replace(/\s+/g," ").trim(); if(!v) return; p.nome=nomeIn.value; afterChange(); evoHeadRefresh(); });
+  nomeIn.addEventListener("change",()=>{ if(!nomeIn.value.trim()){ nomeIn.value=p.nome||""; toast("O nome não pode ficar em branco"); return; } p.nome=nomeIn.value.replace(/\s+/g," ").trim(); nomeIn.value=p.nome; afterChange(); evoHeadRefresh(); evoNavRefresh(); });
   const dias=evoDiasUTI(b.admissao);
   wrap.append(el("div",{class:"card"},el("h3",{},"Identificação"),
     el("div",{class:"ev-g"},
-      el("div",{class:"s2"},lab("Nome"),el("div",{class:"ev-ro"},b.nome,el("small",{}," · editar no passômetro"))),
+      el("div",{class:"s2"},lab("Nome",true),nomeIn),
       el("div",{},lab("Data de nascimento",true),nasc,idadeAviso),
       el("div",{},lab("Idade"),idadeOut),
       el("div",{},lab("Sexo",true),tog("sexo",[["F","Feminino"],["M","Masculino"]])),
@@ -7543,7 +7777,7 @@ function evoResumo(id){
 function evoNavRefresh(){
   if(view!=="evo") return;
   const nav=$("#evoApp nav.beds"), foc=document.activeElement&&document.activeElement.id==="evoBusca", pos=foc?document.activeElement.selectionStart:0;
-  if(nav) nav.replaceWith(evoNav(SV.med.beds.filter(b=>b.nome)));
+  if(nav) nav.replaceWith(evoNav(evoOcupados()));
   if(foc){ const i=$("#evoBusca"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} } }
   const r=$("#evoResumo"); if(r&&EVO.sel){ r.innerHTML=""; r.append(evoResumo(EVO.sel)); }
 }
