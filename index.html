@@ -7678,10 +7678,14 @@ function evoEditor(){
   const imcOut=el("div",{class:"ev-calc"});
   const atualizaIMC=()=>{ const v=evoIMC(c); imcOut.innerHTML=""; imcOut.append(v?v:el("small",{},"calculado")); };
   atualizaIMC();
+  /* nome: o mesmo do cadastro do leito (muda também nos passômetros e no POCUS); não pode ficar vazio */
+  const nomeIn=el("input",{class:"txt",type:"text",value:p.nome||"",autocomplete:"off","aria-label":"Nome do paciente",placeholder:"Nome completo"});
+  nomeIn.addEventListener("input",()=>{ const v=nomeIn.value.replace(/\s+/g," ").trim(); if(!v) return; p.nome=nomeIn.value; afterChange(); evoHeadRefresh(); });
+  nomeIn.addEventListener("change",()=>{ if(!nomeIn.value.trim()){ nomeIn.value=p.nome||""; toast("O nome não pode ficar em branco"); return; } p.nome=nomeIn.value.replace(/\s+/g," ").trim(); nomeIn.value=p.nome; afterChange(); evoHeadRefresh(); evoNavRefresh(); });
   const dias=evoDiasUTI(b.admissao);
   wrap.append(el("div",{class:"card"},el("h3",{},"Identificação"),
     el("div",{class:"ev-g"},
-      el("div",{class:"s2"},lab("Nome"),el("div",{class:"ev-ro"},b.nome,el("small",{}," · editar no passômetro"))),
+      el("div",{class:"s2"},lab("Nome",true),nomeIn),
       el("div",{},lab("Data de nascimento",true),nasc,idadeAviso),
       el("div",{},lab("Idade"),idadeOut),
       el("div",{},lab("Sexo",true),tog("sexo",[["F","Feminino"],["M","Masculino"]])),
