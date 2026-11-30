@@ -4734,7 +4734,7 @@ function evoExTexto(ex,fem){
   L.push(["Cardiovascular",j(evoTgTxt(ex.cv.tg),ex.cv.livre),sup(ex.cv.dva,"DVA")]);
   L.push(["Respiratório",j(evoTgTxt(ex.resp.tg),ex.resp.livre),evoRespSupTxt(ex.resp)]);
   const a=ex.abd, rn=ex.renal, h=ex.hema||{}, sn=(v,t)=>v==="sim"?"sim"+(t?", "+t:""):v==="nao"?"não"+(t?" ("+t+")":""):"";
-  const supAbd=[a.dieta&&"Dieta: "+(a.dieta==="GTT"?"via GTT":a.dieta.toLowerCase())+(a.dietaTxt?" "+a.dietaTxt:""),a.evac&&"Evacuações: "+sn(a.evac,a.evacTxt),a.lamg&&"LAMG: "+(a.lamg==="sim"?(a.lamgTxt||"sim"):"não")].filter(Boolean).join(" · ");
+  const supAbd=[a.dieta&&"Dieta: "+(a.dieta==="GTT"?"via GTT":a.dieta.toLowerCase())+(a.dietaTxt?" "+a.dietaTxt:""),a.lamg&&"LAMG: "+(a.lamg==="sim"?(a.lamgTxt||"sim"):"não")].filter(Boolean).join(" · ");
   const supRen=[rn.dial&&"Diálise: "+(rn.dialTxt||"sim"),rn.ins&&"Insulina: "+(rn.insTxt||"sim")].filter(Boolean).join(" · ");
   const supHem=[h.tev&&"TEV: "+(h.tev==="sim"?(h.tevTxt||"sim"):"não"+(h.tevTxt?" — "+h.tevTxt:"")),h.transf&&"Hemotransfusão: "+(h.transfTxt||"sim")].filter(Boolean).join(" · ");
   L.push([supAbd?"Abdome · nutrição":"Abdome",j(evoTgTxt(a.tg),a.livre),supAbd]);
@@ -4842,14 +4842,13 @@ function evoExForm(ex,ctx){
   if(r.sup==="o2") supBox.append(el("div",{style:"display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px"},
     el("div",{},lab("Dispositivo"),sel(r.o2,"disp",["Cateter nasal","Máscara","Máscara com reservatório","Tenda","Cateter de alto fluxo"])),f(r.o2,"lpm","Litragem (L/min)")));
   wrap.append(row("Respiratório",true,tgs(r,EVO_TG.resp),livre(r),revBox("vent",supBox,"Suporte ventilatório")));
-  /* blocos extras da evolução diária: dieta, evacuações, LAMG · diálise, insulina · TEV, hemotransfusão */
+  /* blocos extras da evolução diária: dieta, LAMG · diálise, insulina · TEV, hemotransfusão */
   const caixa=(...k)=>el("div",{style:"background:#f6f9f8;border:1px solid #e1e8e6;border-radius:8px;padding:10px 12px;margin-top:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"},...k);
   const item=(titulo,o,k,opts,kt,ph)=>el("div",{},lab(titulo),seg(o,k,opts),o[k]&&o[k]!=="nao"&&o[k]!=="Não"?el("div",{style:"margin-top:6px"},txt(o,kt,ph)):null);
   const chk=(titulo,o,k,kt,ph)=>{ const c=el("input",{type:"checkbox"}); c.checked=!!o[k]; c.onchange=()=>{ o[k]=c.checked; onRe(); }; return el("div",{},el("label",{style:"display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)"},c,titulo),o[k]?el("div",{style:"margin-top:6px"},txt(o,kt,ph)):null); };
   const ev=!!ctx.evo;
   wrap.append(row(ev?"Abdome · nutrição":"Abdome",true,tgs(ex.abd,EVO_TG.abd),livre(ex.abd),
     ev?caixa(item("Dieta",ex.abd,"dieta",[["Zero","Zero"],["VO","VO"],["Enteral","Enteral"],["GTT","Via GTT"],["Parenteral","Parenteral"]],"dietaTxt","Ex.: SNE 40 mL/h"),
-      item("Evacuações",ex.abd,"evac",[["sim","Sim"],["nao","Não"]],"evacTxt","Ex.: 1×; há 3 dias sem"),
       item("Profilaxia LAMG",ex.abd,"lamg",[["sim","Sim"],["nao","Não"]],"lamgTxt","Qual (opcional)")):null));
   wrap.append(row("Renal · metabólico",false,livre(ex.renal),ev?caixa(chk("Diálise",ex.renal,"dial","dialTxt","Ex.: HD intermitente 17/11, UF 2.000 mL"),chk("Insulina",ex.renal,"ins","insTxt","Ex.: regular conforme HGT")):null));
   ex.hema=ex.hema||{};
@@ -4929,7 +4928,7 @@ function evoAdmFaltam(id,d){
   if(!d.procedencia||(d.procedencia==="Outro"&&!d.procedOutro.trim())) A("procedência",{t:d.procedencia==="Outro"?"Qual?":"Procedência"});
   if(!d.queixa.trim()) A("queixa principal",{t:"Queixa principal"});
   if(!d.hda.trim()) A("história da doença atual",{t:"História da doença atual"});
-  if(!["pa","fc","fr","sat"].every(k=>String((d.sv||{})[k]||"").trim())) A("sinais vitais (PA, FC, FR, SatO2)",{t:"Sinais vitais"});
+  if(!["pa","fc","fr","sat"].every(k=>String((d.sv||{})[k]||"").trim())) A("sinais vitais (FC, FR, PA, SatO2)",{t:"Sinais vitais"});
   evoExFaltam(d.ex,(l,a)=>A("exame: "+l,a));
   if(!(pacOf(id).problemas||[]).length) A("lista de problemas",{t:"Lista de problemas"});
   if(!d.cid.cod) A("CID-10 principal",{t:"CID-10 principal"});
@@ -4993,8 +4992,8 @@ function evoAdmEditor(id){
   /* sinais vitais */
   const sv=d.sv;
   wrap.append(card("Sinais vitais na admissão",el("div",{style:"display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px"},
-    el("div",{},lab("PA",true),txt(sv,"pa","120 × 80")),el("div",{},lab("FC",true),txt(sv,"fc","",{inputmode:"numeric"})),el("div",{},lab("FR",true),txt(sv,"fr","",{inputmode:"numeric"})),
-    el("div",{},lab("SatO2 (%)",true),txt(sv,"sat","",{inputmode:"numeric"})),el("div",{},lab("Tax (°C)"),txt(sv,"tax","",{inputmode:"decimal"})),el("div",{},lab("HGT"),txt(sv,"hgt","",{inputmode:"numeric"})))));
+    el("div",{},lab("Tax (°C)"),txt(sv,"tax","",{inputmode:"decimal"})),el("div",{},lab("FC",true),txt(sv,"fc","",{inputmode:"numeric"})),el("div",{},lab("FR",true),txt(sv,"fr","",{inputmode:"numeric"})),
+    el("div",{},lab("PA",true),txt(sv,"pa","120 × 80")),el("div",{},lab("SatO2 (%)",true),txt(sv,"sat","",{inputmode:"numeric"})),el("div",{},lab("HGT"),txt(sv,"hgt","",{inputmode:"numeric"})))));
   /* exame físico */
   wrap.append(evoExForm(d.ex,{onCh,onRe,fem,kg,titulo:"Exame físico e suporte na admissão"}));
   /* dispositivos, imagem e laboratório (mesmo registro do passômetro médico) */
@@ -5336,7 +5335,7 @@ function evoDiaFaltam(id,d){
   evoFaltamCad(id,A);
   if(!String(c.nint||"").trim()) A("cadastro: nº de internação",{tab:"cad",t:"Nº de internação"});
   if(!d.dataHora) A("data e hora",{t:"Data"});
-  if(!["pamin","pamax","fc","fr","sat"].every(k=>String(sv[k]||"").trim())) A("sinais vitais (PA mín e máx, FC, FR, SatO2)",{t:"PA mínima"});
+  if(!["pamin","pamax","fc","fr","sat"].every(k=>String(sv[k]||"").trim())) A("sinais vitais (FC, FR, PA mín e máx, SatO2)",{t:"FC mín–máx"});
   evoExFaltam(d.ex,(l,a)=>A("exame: "+l,a));
   const nomes={gcs:"Glasgow e RASS",sed:"sedação",dva:"droga vasoativa",vent:"ventilação"}, tit={gcs:"Glasgow e RASS",sed:"Sedação",dva:"Droga vasoativa",vent:"Suporte ventilatório"};
   Object.keys(d.rev||{}).forEach(k=>{ if(d.rev[k]==="pend") A("confirmar "+nomes[k],{t:tit[k],rev:true}); });
@@ -5442,13 +5441,16 @@ function evoDiaEditor(id){
   const tx2=(k,ph)=>{ const i=txt(sv,k,ph); i.addEventListener("input",calc); return i; };
   corpo.append(evoAlerReanimCard(id,d,onCh,onRe));
   corpo.append(card(d.turno==="D"?"Últimas 24h — fechamento 07h a 07h":"Últimas 12h — parcial 07h a 19h",
+    /* na ordem em que são anotados na folha: temperatura, FC, FR, pressão, saturação, HGT, diurese e evacuações */
     el("div",{style:"display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px"},
-      el("div",{},lab("PA mínima",true),tx2("pamin","90 × 50")),el("div",{},lab("PA máxima",true),tx2("pamax","150 × 80")),el("div",{},lab("PAM (mín–máx)"),pamOut),
-      el("div",{},lab("FC mín–máx",true),txt(sv,"fc","82 – 112")),el("div",{},lab("FR mín–máx",true),txt(sv,"fr","14 – 22")),el("div",{},lab("SatO2 mín–máx (%)",true),txt(sv,"sat","91 – 100"))),
+      el("div",{},lab("Temp. > 38 °C"),seg(sv,"feb",[["nao","Não"],["sim","Sim"]]),sv.feb==="sim"?el("div",{style:"margin-top:6px"},txt(sv,"tmax","Tmáx (ex.: 38,9)")):null),
+      el("div",{},lab("FC mín–máx",true),txt(sv,"fc","82 – 112")),el("div",{},lab("FR mín–máx",true),txt(sv,"fr","14 – 22")),
+      el("div",{},lab("PA mínima",true),tx2("pamin","90 × 50")),el("div",{},lab("PA máxima",true),tx2("pamax","150 × 80")),el("div",{},lab("PAM (mín–máx)"),pamOut)),
     el("div",{style:"display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:10px"},
+      el("div",{},lab("SatO2 mín–máx (%)",true),txt(sv,"sat","91 – 100")),
+      el("div",{},lab("HGT > 150"),seg(sv,"hgt",[["nao","Não"],["sim","Sim"]]),sv.hgt==="sim"?el("div",{style:"margin-top:6px"},txt(sv,"hgtX","Vezes (ex.: 3)")):null),
       el("div",{},lab(`Diurese ${horas}h (mL)`),tx2("diu",horas===24?"1850":"900")),el("div",{},lab(`mL/kg/h (÷ ${horas}h)`),dOut),el("div",{},lab("BH (mL)"),txt(sv,"bh","+640")),
-      el("div",{},lab("Febre > 38 °C"),seg(sv,"feb",[["nao","Não"],["sim","Sim"]]),sv.feb==="sim"?el("div",{style:"margin-top:6px"},txt(sv,"tmax","Tmáx (ex.: 38,9)")):null),
-      el("div",{},lab("HGT > 150"),seg(sv,"hgt",[["nao","Não"],["sim","Sim"]]),sv.hgt==="sim"?el("div",{style:"margin-top:6px"},txt(sv,"hgtX","Vezes (ex.: 3)")):null)),
+      el("div",{},lab("Evacuações"),seg(sv,"evac",[["sim","Sim"],["nao","Não"]]),sv.evac?el("div",{style:"margin-top:6px"},txt(sv,"evacTxt","Ex.: 1×; há 3 dias sem")):null)),
     (()=>{ const drs=evoDrenos(b,sv); sv.drenos=sv.drenos||{};
       const dp=b&&b.disp&&b.disp.dreno, doPass=s=>!!(dp&&dp.on&&((dp.sitios&&dp.sitios.length)?dp.sitios.includes(s):s==="Dreno"));
       const novo=el("input",{list:"evoDrenoList",placeholder:"Sítio (ex.: Tórax D)",style:"max-width:240px"});
@@ -5570,10 +5572,13 @@ function evoDiaHtml(id,n,nDatas){
   const culs=evoCulturasPos(b).map(x=>`<li>${e(x.sitio||"Cultura")} ${x.data?fmtDate(x.data):""}: <b>${e(culGermeTxt(x))}</b>${culPerfilRel(x).length?" · "+e(culPerfilRel(x).join(", ")):""}${pData&&x.data&&x.data>pData?" "+NOVO:""}</li>`).join("");
   /* últimas 24h/12h */
   const sv=d.sv||{}, kg=evoNum(c.peso), horas=diur?24:12, di=evoNum(sv.diu), pa=evoPAM(sv.pamin), pz=evoPAM(sv.pamax);
-  const svRow=`<table class="svt"><tr><th>PA mín</th><th>PA máx</th><th>PAM mín–máx</th><th>FC mín–máx</th><th>FR mín–máx</th><th>SatO2 mín–máx</th><th>Febre &gt; 38 °C</th><th>HGT &gt; 150</th><th>Diurese ${horas}h</th><th>BH</th></tr>
-  <tr><td>${e(sv.pamin||"—")}</td><td>${e(sv.pamax||"—")}</td><td>${evoPAMtxt(sv.pamin,sv.pamax)}</td><td>${e(sv.fc||"—")}</td><td>${e(sv.fr||"—")}</td><td>${e(sv.sat?sv.sat.replace(/%?$/,"%"):"—")}</td>
-  <td>${sv.feb==="sim"?"Sim"+(sv.tmax?" · "+e(sv.tmax)+" °C":""):sv.feb==="nao"?"Não":"—"}</td><td>${sv.hgt==="sim"?"Sim"+(sv.hgtX?" · "+e(sv.hgtX)+"×":""):sv.hgt==="nao"?"Não":"—"}</td>
-  <td>${di?e(sv.diu)+" mL"+(kg?" · "+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td>${e(sv.bh||"—")}</td></tr></table>`
+  const ab=(d.ex&&d.ex.abd)||{}, evc=sv.evac||ab.evac||"", evcT=sv.evac?sv.evacTxt:ab.evacTxt;   /* evacuações: antes ficavam no exame do abdome */
+  const svRow=`<table class="svt"><tr><th>Temp. &gt; 38 °C</th><th>FC mín–máx</th><th>FR mín–máx</th><th>PA mín</th><th>PA máx</th><th>PAM mín–máx</th><th>SatO2 mín–máx</th><th>HGT &gt; 150</th><th>Diurese ${horas}h</th><th>BH</th><th>Evacuações</th></tr>
+  <tr><td>${sv.feb==="sim"?"Sim"+(sv.tmax?" · "+e(sv.tmax)+" °C":""):sv.feb==="nao"?"Não":"—"}</td><td>${e(sv.fc||"—")}</td><td>${e(sv.fr||"—")}</td>
+  <td>${e(sv.pamin||"—")}</td><td>${e(sv.pamax||"—")}</td><td>${evoPAMtxt(sv.pamin,sv.pamax)}</td><td>${e(sv.sat?sv.sat.replace(/%?$/,"%"):"—")}</td>
+  <td>${sv.hgt==="sim"?"Sim"+(sv.hgtX?" · "+e(sv.hgtX)+"×":""):sv.hgt==="nao"?"Não":"—"}</td>
+  <td>${di?e(sv.diu)+" mL"+(kg?" · "+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td>${e(sv.bh||"—")}</td>
+  <td>${evc==="sim"?"Sim"+(evcT?" · "+e(evcT):""):evc==="nao"?"Não"+(evcT?" · "+e(evcT):""):"—"}</td></tr></table>`
     +(()=>{ const pd=(prev&&prev.sv&&prev.sv.drenos)||{}, it=evoDrenos(b,sv).map(s=>{ const o=(sv.drenos||{})[s]||{}; if(!String(o.deb||"").trim()&&!String(o.asp||"").trim()) return "";
         const v=evoNum(o.deb), pv=pd[s]?evoNum(pd[s].deb):null;
         return `${e(s)}: <b>${o.deb?e(o.deb)+(/ml/i.test(o.deb)?"":" mL"):"—"}</b>${o.asp?" ("+e(o.asp)+")":""}${chg(v,pv,x=>x+" mL")}`; }).filter(Boolean);
@@ -5846,7 +5851,7 @@ function evoAdmHtml(id,enf){
   if(cs.reanim==="pleno") tags.push('<span class="tag o">SUPORTE PLENO</span>'); if(cs.reanim==="lim") tags.push(`<span class="tag o">LIMITAÇÃO DE SUPORTE${cs.reanimTxt?": "+e(cs.reanimTxt.toUpperCase()):""}</span>`);
   const proced=d.procedencia==="Outro"?d.procedOutro:d.procedencia;
   const ex=evoExTexto(d.ex,fem).map(([k,v,s])=>`<div class="lr"><div class="k">${e(k)}</div><div class="v">${e(v)}${s?` <span class="sup"><b>${e(s)}</b></span>`:""}</div></div>`).join("");
-  const sv=d.sv, svt=[sv.pa&&`PA ${e(sv.pa)} mmHg`,sv.fc&&`FC ${e(sv.fc)} bpm`,sv.fr&&`FR ${e(sv.fr)} ipm`,sv.sat&&`SatO2 ${e(sv.sat)}%`,sv.tax&&`Tax ${e(sv.tax)} °C`,sv.hgt&&`HGT ${e(sv.hgt)} mg/dL`].filter(Boolean).join(" · ");
+  const sv=d.sv, svt=[sv.tax&&`Tax ${e(sv.tax)} °C`,sv.fc&&`FC ${e(sv.fc)} bpm`,sv.fr&&`FR ${e(sv.fr)} ipm`,sv.pa&&`PA ${e(sv.pa)} mmHg`,sv.sat&&`SatO2 ${e(sv.sat)}%`,sv.hgt&&`HGT ${e(sv.hgt)} mg/dL`].filter(Boolean).join(" · ");
   const hpp=EVO_HPP.map(([k,l])=>`<span><span class="ck${d.hpp[k]?" x":""}"></span>${l}</span>`).join("")+`<span style="grid-column:span 2"><span class="ck${d.hppOutros?" x":""}"></span>Outros${d.hppOutros?": "+e(d.hppOutros):""}</span>`;
   const soc=d.social, sn=v=>v==="sim"?"sim":v==="ex"?"ex":v==="nao"?"não":"—";
   const devs=devEntries(b,(dh||todayISO()).slice(0,10)).map(x=>`${e(x.l)}${x.sit?" "+e(x.sit):""}${x.data?" "+fmtDate(x.data):""}`).join(" · ");
@@ -6843,7 +6848,7 @@ function evoRelGera(vid,alta){
   f.evolucao="";
   if(ult){ const sv=ult.sv||{};
     f.exame=[ `Última evolução: ${ult.turno==="D"?"diurna":"noturna"} de ${fmtDate(ult.data,true)}`,
-      [sv.pamin&&"PA mín "+sv.pamin,sv.pamax&&"PA máx "+sv.pamax,sv.fc&&"FC "+sv.fc,sv.fr&&"FR "+sv.fr,sv.sat&&"SatO2 "+sv.sat+"%"].filter(Boolean).join(" · "),
+      [sv.feb==="sim"&&"Febre"+(sv.tmax?" (Tmáx "+sv.tmax+" °C)":""),sv.fc&&"FC "+sv.fc,sv.fr&&"FR "+sv.fr,sv.pamin&&"PA mín "+sv.pamin,sv.pamax&&"PA máx "+sv.pamax,sv.sat&&"SatO2 "+sv.sat+"%"].filter(Boolean).join(" · "),
       ...evoExTexto(ult.ex,fem).map(([k,v,s])=>`${k}: ${v}${s?" | "+s:""}`)].filter(Boolean).join("\n"); }
   else f.exame=adm?evoExTexto(adm.ex,fem).map(([k,v,s])=>`${k}: ${v}${s?" | "+s:""}`).join("\n"):"";
   f.imagem=(b.imagem||[]).filter(x=>x.nome).sort((a,z)=>String(a.data).localeCompare(String(z.data))).map(x=>`${x.nome}${x.data?" "+fmtDate(x.data,true):""}${x.achado?": "+x.achado:""}`).join("\n");
