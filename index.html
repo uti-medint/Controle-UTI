@@ -2873,7 +2873,7 @@ function hubIni(t){ return new Date(t.data+"T"+(t.tipo==="D"?"07:00":"19:00")).g
 /* passômetro (médico ou enfermagem): leitos ocupados e quantos foram alterados desde o início do plantão (07h ou 19h) */
 function hubPass(svc){ const t=evoTurno(), ini=hubIni(t), beds=(SV[svc].beds||[]).filter(b=>b.nome); return {n:beds.length,ok:beds.filter(b=>(b.upd||0)>=ini).length}; }
 function hubResumo(){
-  const t=evoTurno(), beds=SV.med.beds.filter(b=>b.nome);
+  const t=evoTurno(), beds=evoOcupados();
   const st=beds.map(b=>evoStatus(b.id,evoDiaPart(b.id,t)).k), feitas=st.filter(k=>k==="imp"||k==="pronta").length;
   const aberto=xd&&xd.leito&&(xd.lab.sel.length||xd.lab.gaso||(xd.lab.livres||[]).length||xd.img.length||xd.livre.length)?xd.leito:"";
   return {t,n:beds.length,feitas,passOk:hubPass("med").ok,aberto,ult:SHARED.ped[0]||null,parPend:SHARED.par.filter(r=>!parRespondido(r)).length};
@@ -2902,7 +2902,7 @@ function hubSaud(){
   const nome=!p?"":p.generico?(p.grupo==="enf"?"equipe de enfermagem":String(p.trat||"").toLowerCase()):evoTratamento(p);
   const tit=mad?(p&&!p.generico?(p.sexo==="F"?"Bem-vinda":"Bem-vindo"):"Boas-vindas")+", colega da madrugada"
     :(h<12?"Bom dia":h<18?"Boa tarde":"Boa noite")+(nome?", "+nome:"");
-  const t=evoTurno(), n=SV.med.beds.filter(b=>b.nome).length;
+  const t=evoTurno(), n=evoOcupados().length;
   const dia=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
   const sub=[mad&&nome&&!p.generico?nome:"","Plantão "+(t.tipo==="D"?"diurno":"noturno"),dia,n?(n+(n>1?" pacientes internados":" paciente internado")):"nenhum paciente internado"].filter(Boolean).join(" · ");
   return {tit,sub,mad};
@@ -4686,7 +4686,7 @@ function evoBoasVindas(trocar){
   const lead=noite
     ?`Seja muito ${vind} ao plantão. A noite na UTI pede cuidado e atenção — e a equipe conta com você. Bom trabalho e um plantão tranquilo!`
     :"Que bom ter você com a gente hoje. Obrigado por cuidar dos nossos pacientes e das famílias deles — o seu plantão faz diferença na vida de muita gente.";
-  const ocup=SV.med.beds.filter(b=>b.nome);
+  const ocup=evoOcupados();
   const ontem=(()=>{ const x=new Date(); x.setDate(x.getDate()-1); return new Date(x-x.getTimezoneOffset()*60000).toISOString().slice(0,10); })();
   const adm=ocup.filter(b=>b.admissao&&b.admissao>=ontem).length, alta=ocup.filter(b=>pfOf(b).alta==="24").length;
   let esc0=op.ops[0].id; { const t=evoTurnoGet(); if(trocar&&t&&op.ops.some(o=>o.id===t.tipo)) esc0=t.tipo; }
@@ -6001,7 +6001,7 @@ function evoPar24(){
   return f.getHours()===7?[{tipo:"D",data:iso(ant)},{tipo:"N",data:iso(ant)}]:[{tipo:"N",data:iso(ant)},{tipo:"D",data:iso(f)}];
 }
 function evoPainel(){
-  const t=evoTurno(), beds=SV.med.beds.filter(b=>b.nome), par=evoPar24();
+  const t=evoTurno(), beds=evoOcupados(), par=evoPar24();
   const st=beds.map(b=>({b,n:evoDiaPart(b.id,t),s:evoStatus(b.id,evoDiaPart(b.id,t))}));
   const cnt=k=>st.filter(x=>x.s.k===k).length;
   const pend24=par?beds.flatMap(b=>par.map(tt=>evoDiaPart(b.id,tt))).filter(n=>EVO_DOCS[n]&&!EVO_DOCS[n].impresso):[];
@@ -6018,7 +6018,7 @@ function evoPainel(){
   return box;
 }
 function evoImprimirModal(){
-  const t=evoTurno(), beds=SV.med.beds.filter(b=>b.nome), par=evoPar24();
+  const t=evoTurno(), beds=evoOcupados(), par=evoPar24();
   const pronta=(id,n)=>EVO_DOCS[n]&&!evoDiaFaltam(id,EVO_DOCS[n]).length;
   const rot=tt=>`${tt.tipo==="D"?"diurno":"noturno"} de ${fmtDate(tt.data)}`;
   const ops=[];
@@ -6835,7 +6835,7 @@ function evoIdSync(){
   if(!EVO.on) return;
   bolArquivar();
   const presentes=new Set();
-  SV.med.beds.filter(b=>b.nome).forEach(b=>{
+  evoOcupados().forEach(b=>{
     const p=pacOf(b.id); if(!p.pid) return; presentes.add(p.pid);
     const k=evoIdKey(p.pid), s=evoSnap(b), cur=EVO_DOCS[k];
     if(!cur){ EVO_DOCS[k]={tipo:"id",pid:p.pid,leito:b.id,pac:s.pac,bed:s.bed,criado:Date.now(),upd:Date.now()}; save(); return; }
@@ -7542,7 +7542,7 @@ function renderEvo(){
   root.innerHTML="";
   requestAnimationFrame(()=>{ const s=root.querySelector("section.editor"); if(s) s.scrollTop=scroll; });
   if(!EVO.on){ root.append(el("p",{style:"padding:30px"},"Acesso restrito aos logins em teste.")); return; }
-  const beds=SV.med.beds.filter(b=>b.nome);
+  const beds=evoOcupados();
   if(EVO.sel&&!beds.some(b=>b.id===EVO.sel)) EVO.sel=null;
   const cfg=EVO.mode==="cfg", bol=EVO.mode==="bol", pa=EVO.mode==="arq";
   setTimeout(rolarBotoes,0);
@@ -7564,6 +7564,8 @@ function renderEvo(){
   root.append(el("main",{},evoNav(beds),el("section",{class:"editor"},el("div",{class:"editor-inner",id:"evoEditor"},evoEditor())),
     gb?evoGavRail(gb):null,gb&&EVO.gav?evoGavDrawer(gb):null));
 }
+/* pacientes internados na ordem dos leitos, cada extra logo abaixo do leito a que está junto (5A, 5B); extras soltos no fim */
+function evoOcupados(){ return ordemLeitos(SV.med.beds).filter(b=>b.nome); }
 function evoNav(beds){
   const nav=el("nav",{class:"beds"},
     el("button",{class:"ev-home"+(!EVO.sel&&!EVO.arq?" active":""),type:"button",title:"Voltar à tela inicial: leitos vagos, painel do plantão e saídas recentes",onclick:()=>{ EVO.sel=null; EVO.arq=null; EVO.arqEd=null; EVO.arqVolta=false; evoTopo(); renderEvo(); },html:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Painel do plantão'}),
@@ -7718,7 +7720,7 @@ function evoResumo(id){
 function evoNavRefresh(){
   if(view!=="evo") return;
   const nav=$("#evoApp nav.beds"), foc=document.activeElement&&document.activeElement.id==="evoBusca", pos=foc?document.activeElement.selectionStart:0;
-  if(nav) nav.replaceWith(evoNav(SV.med.beds.filter(b=>b.nome)));
+  if(nav) nav.replaceWith(evoNav(evoOcupados()));
   if(foc){ const i=$("#evoBusca"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} } }
   const r=$("#evoResumo"); if(r&&EVO.sel){ r.innerHTML=""; r.append(evoResumo(EVO.sel)); }
 }
