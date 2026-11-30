@@ -555,6 +555,13 @@ html.noite .hub-card,html.noite .hub-sm,html.noite .modal,html.noite .bv-card,ht
 .ev-pchip:hover{background:#f9dcd9;border-color:#c9483b}
 .ev-flash{animation:evflash 1.8s ease-out;border-radius:8px}@keyframes evflash{0%,40%{box-shadow:0 0 0 3px #e0574a;background-color:#fdecea}100%{box-shadow:0 0 0 3px transparent}}
 .ev-volta{display:flex;gap:12px;align-items:center;background:#eef6f4;border-color:#9cc8bf;position:sticky;top:0;z-index:5}
+.ev-salvo{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;padding:5px 6px 5px 10px;border-radius:8px;white-space:nowrap}
+.ev-salvo.sv-ok{color:#2e7d32;background:#e8f5e9}
+.ev-salvo.sv-and{color:#8a5a00;background:#fff4d6}
+.ev-salvo.sv-err{color:#fff;background:var(--danger);animation:evPisca 1.2s ease-in-out infinite}
+.ev-salvo.sv-err .btn{color:var(--ink)}
+@keyframes evPisca{50%{opacity:.75}}
+@media print{.ev-salvo{display:none}}
 .ev-warn{color:var(--danger);font-size:12.5px;font-weight:600;margin-top:4px;line-height:1.3}
 .ev-tag{display:inline-block;font-weight:800;font-size:12.5px;padding:3px 9px;border-radius:5px;background:var(--danger);color:#fff}
 .ev-tag.o{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
@@ -967,9 +974,9 @@ function mirrorMsg(){
   const m=document.getElementById("savedMsg"); if(!m) return;
   document.querySelectorAll(".netmsg").forEach(x=>{ x.textContent=m.textContent; x.classList.toggle("bad",m.classList.contains("bad")); });
 }
-let saveTimer;
+let saveTimer, ultEdicao=0;
 function save(){
-  clearTimeout(saveTimer);
+  clearTimeout(saveTimer); ultEdicao=Date.now();
   saveTimer=setTimeout(()=>{
     if(NET){ try{ localStorage.setItem("passometro_ultimoResp",SHARED.ultimoResp||""); }catch(e){} evoRascGuarda(); pushDirty(); return; }
     try{
@@ -2352,18 +2359,19 @@ function netError(e,part){
 }
 
 let cotaAte=0, againForce=false; const ultEnvio={};
-const EVO_INTERVALO=60000;   /* folhas da Evolução: no máximo 1 gravação por minuto por folha (cada gravação é lida por todos os computadores abertos) */
+const EVO_INTERVALO=60000, EVO_PAUSA=5000, EVO_ENVIO_MIN=15000;   /* digitando sem parar: 1 envio por minuto; parou de digitar 5 s: envia (no máximo 1 a cada 15 s) */   /* folhas da Evolução: no máximo 1 gravação por minuto por folha (cada gravação é lida por todos os computadores abertos) */
 async function pushDirty(force){
   if(!NET||Date.now()<cotaAte) return;
   if(pushing){ again=true; if(force) againForce=true; return; }
-  pushing=true; let sent=false, falha=null;
+  pushing=true; let sent=false, falha=null, pulou=false;
   try{
     const names=partNames();
     for(const n of names){
       if(pending[n]&&pending[n].conflict) continue;
       const js=serialize(n);
       if(synced[n]===js) continue;
-      if(!force&&n.startsWith("evo:")&&Date.now()-(ultEnvio[n]||0)<EVO_INTERVALO) continue;   /* o envio periódico (a cada 6s) manda depois */
+      if(!force&&n.startsWith("evo:")){ const desde=Date.now()-(ultEnvio[n]||0);   /* o envio periódico (a cada 6s) manda depois */
+        if(desde<EVO_ENVIO_MIN||(desde<EVO_INTERVALO&&Date.now()-ultEdicao<EVO_PAUSA)){ pulou=true; continue; } }
       if(n.startsWith("pac:")&&versions[n]===undefined&&isPristine(n)){ synced[n]=js; continue; }   /* leito vazio e nunca gravado */
       if(n==="culmeta"&&versions[n]===undefined&&!SHARED.culmeta.impresso){ synced[n]=js; continue; }
       let r;
@@ -2392,7 +2400,7 @@ async function pushDirty(force){
         try{ await FB.remove(n); delete synced[n]; delete versions[n]; sent=true; }catch(e){ if(/^(cul|par):/.test(n)&&e&&e.code==="permission-denied"){ if(n.startsWith("cul:")) culNegado(); else parNegado(); delete synced[n]; continue; } if(isNetErr(e)||(e&&/^(permission-denied|resource-exhausted)$/.test(e.code))){ netError(e,n); return; } falha=falha||{e,n}; }
       }
     }
-    if(falha) netError(falha.e,falha.n); else setNet(true,sent);
+    if(falha) netError(falha.e,falha.n); else if(sent||!pulou||!netDown) setNet(true,sent);   /* sem conexão e só pulou folhas: continua “sem conexão” */
     evoRascGuarda();
   } finally { pushing=false; if(again){ const f=againForce; again=false; againForce=false; pushDirty(f); } }
 }
@@ -5075,11 +5083,54 @@ function evoAchaCampo(a){
   const foco=tg?tg:a.rev?[...box.querySelectorAll("button")].find(x=>/Confirmar/.test(x.textContent)):(campos.find(x=>!x.value)||campos[0]||box.querySelector("button:not([disabled])"));
   if(foco) setTimeout(()=>{ try{ foco.focus({preventScroll:true}); }catch(e){ foco.focus(); } },350);
 }
+/* ---- antes de imprimir: grava e confere; só imprime com tudo salvo (ou com a confirmação de quem imprime) ---- */
+let evoImpLiberado=false, evoImpOcupado=false;
+function evoMotivoNaoSalvo(){ return netDown?"sem conexão com a internet":Object.keys(pending).some(k=>pending[k].conflict)?"outro computador alterou a mesma folha: escolha uma opção na faixa amarela no topo da tela":"o servidor não respondeu"; }
+function evoSalvaAntes(refaz){
+  if(evoImpLiberado){ evoImpLiberado=false; return false; }   /* já gravou: segue para a impressão */
+  if(!NET||EVO_CTX) return false;   /* internação encerrada: grava no arquivo (conferido depois da impressão) */
+  if(evoImpOcupado) return true;
+  evoImpOcupado=true; evoSalvoPinta(true);
+  (async()=>{
+    let ok=false; try{ ok=await gravaJa(10000); }catch(e){}
+    evoImpOcupado=false; evoSalvoPinta();
+    if(!ok&&!confirm("⚠ NÃO FOI POSSÍVEL SALVAR esta folha no sistema ("+evoMotivoNaoSalvo()+").\n\nSe imprimir agora, o papel terá um texto que NÃO está no sistema.\n\nClique em Cancelar, resolva a conexão e tente de novo (recomendado), ou em OK para imprimir assim mesmo.")) return;
+    evoImpLiberado=true; try{ refaz(); } finally{ evoImpLiberado=false; }
+  })();
+  return true;
+}
+/* indicador “Salvo no sistema” nas barras do adendo, da evolução e da intercorrência */
+function evoSalvoEstado(n){
+  if(!NET) return null;
+  if(evoImpOcupado) return ["sv-and","Salvando antes de imprimir…"];
+  const d=n&&EVO_DOCS[n];
+  if(!d){ if(EVO.arqEd) return evoArqSujo?["sv-and","Salvando no arquivo…"]:["sv-ok","✓ Salvo no arquivo"];
+    return ["sv-and","Ainda não salva (escreva o texto)"]; }
+  if(synced[n]===serialize(n)){ const t=ultEnvio[n]; return ["sv-ok","✓ Salvo no sistema"+(t?" às "+new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"")]; }
+  if(netDown) return ["sv-err","⚠ NÃO SALVO · sem conexão"];
+  if(pending[n]&&pending[n].conflict) return ["sv-err","⚠ NÃO SALVO · veja a faixa amarela no topo"];
+  return ["sv-and","Salvando…"];
+}
+function evoSalvoPinta(){
+  document.querySelectorAll(".ev-salvo").forEach(x=>{ const n=x.dataset.n==="dia"?EVO.evoKey:x.dataset.n==="iq"?EVO.iqKey:x.dataset.n;
+    const st=evoSalvoEstado(n); x.hidden=!st; if(!st) return; x.className="ev-salvo "+st[0]; const sp=x.querySelector("span"); if(sp.textContent!==st[1]) sp.textContent=st[1]; });
+}
+setInterval(()=>{ try{ evoSalvoPinta(); }catch(e){} },1000);
+function evoSalvoCtl(n){
+  const b=el("button",{class:"btn small",type:"button",onclick:async()=>{
+    b.disabled=true; b.textContent="Salvando…";
+    let ok=false; try{ ok=await gravaJa(10000); }catch(e){}
+    b.disabled=false; b.textContent="Salvar no sistema"; evoSalvoPinta();
+    if(ok) toast("✓ Salvo no sistema"); else alert("⚠ Não foi possível salvar agora ("+evoMotivoNaoSalvo()+").\n\nNão feche esta janela. O sistema continua tentando sozinho.");
+  }},"Salvar no sistema");
+  const w=el("div",{class:"ev-salvo","data-n":n},el("span"),b); setTimeout(evoSalvoPinta,0); return w;
+}
 function evoAdmResumo(id,d){
   const bar=$("#evoAdmBar"); if(!bar) return; const f=evoAdmFaltam(id,d); bar.innerHTML="";
   bar.append(f.length?evoPendChips(f,"adendo"):el("span",{style:"color:#2e7d32;font-weight:600;flex:1"},"✓ Pronto para imprimir"),
+    evoSalvoCtl(evoAdmPart(id)),
     el("button",{class:"btn",type:"button",onclick:()=>evoAdmImprimir(id,true)},"Pré-visualizar"),
-    el("button",{class:"btn primary",type:"button",disabled:f.length?"disabled":null,onclick:()=>evoAdmImprimir(id,false)},"Imprimir adendo"));
+    el("button",{class:"btn primary",type:"button",disabled:f.length?"disabled":null,onclick:()=>evoAdmImprimir(id,false)},"Salvar e imprimir"));
   if(!f.length) bar.lastChild.removeAttribute("disabled");
 }
 /* ---- campos de data e hora digitáveis (o calendário do navegador trocava o ano ao digitar) ----
@@ -5510,8 +5561,9 @@ function evoDiaEditor(id){
 function evoDiaResumo(id,d){
   const bar=$("#evoDiaBar"); if(!bar) return; const f=evoDiaFaltam(id,d); bar.innerHTML="";
   bar.append(f.length?evoPendChips(f,"evolução"):el("span",{style:"color:#2e7d32;font-weight:600;flex:1"},"✓ Pronta para imprimir"),
+    evoSalvoCtl("dia"),
     el("button",{class:"btn",type:"button",onclick:()=>evoDiaImprimir(id,EVO.evoKey,true)},"Pré-visualizar"),
-    (()=>{ const bt=el("button",{class:"btn primary",type:"button",onclick:()=>evoDiaImprimir(id,EVO.evoKey,false)},"Imprimir evolução"); if(f.length) bt.disabled=true; return bt; })());
+    (()=>{ const bt=el("button",{class:"btn primary",type:"button",onclick:()=>evoDiaImprimir(id,EVO.evoKey,false)},"Salvar e imprimir"); if(f.length) bt.disabled=true; return bt; })());
 }
 
 /* ---- folha da evolução (1 página A4; a fonte diminui até 7,5 pt e o laboratório passa de 5 para 3 datas se precisar) ---- */
@@ -5713,6 +5765,7 @@ function evoVerVersao(v){
 function evoDiaImprimir(id,n,previa){
   const d=EVO_DOCS[n]; if(!d) return;
   if(!previa&&evoDiaFaltam(id,d).length){ alert("Ainda há campos obrigatórios. Veja a barra no fim da evolução."); return; }
+  if(!previa&&evoSalvaAntes(()=>evoDiaImprimir(id,n,previa))) return;
   if(!previa) evoConfAssin(d,"Esta evolução foi iniciada");
   const r=evoFolha(id,n);
   if(previa){
@@ -5728,6 +5781,7 @@ function evoDiaImprimir(id,n,previa){
 }
 /* várias folhas de uma vez; itens null viram verso em branco (frente e verso) */
 function evoImprimirLote(itens,duplex){
+  if(evoSalvaAntes(()=>evoImprimirLote(itens,duplex))) return;
   const pags=[], feitos=[];
   itens.forEach(it=>{ if(!it){ pags.push('<div class="evblank"></div>'); return; } const r=evoFolha(it.id,it.n); pags.push(r.html); feitos.push([it,r.html]); });
   if(!feitos.length){ alert("Nenhuma evolução pronta para imprimir."); return; }
@@ -5993,6 +6047,7 @@ function evoAdmEnfImprimir(id,previa){
 function evoAdmImprimir(id,previa,modo){
   if(!modo&&EVO.email===EVO_ENF_LOGIN){ evoAdmEscolhe(id,previa); return; }
   if(modo==="enf"){ evoAdmEnfImprimir(id,previa); return; }
+  if(!previa&&evoSalvaAntes(()=>evoAdmImprimir(id,previa,modo||"comum"))) return;
   if(!previa)
  evoConfAssin(evoAdmDoc(id,false),"Este adendo foi iniciado");
   const h=evoAdmAjusta(evoAdmHtml(id)); if(!h) return;
@@ -6435,8 +6490,9 @@ function evoIqBarra(id,d){
   const bar=document.getElementById("evoIqBar"); if(!bar) return; bar.innerHTML="";
   const f=evoIqFaltam(d);
   bar.append(el("div",{style:"flex:1;font-weight:600;color:"+(f.length?"var(--danger)":"#2e7d32")},f.length?"Para imprimir, falta: "+f.join(" · "):"✓ Pronta para imprimir"),
+    evoSalvoCtl("iq"),
     el("button",{class:"btn",type:"button",onclick:()=>evoIqImprimir(id,EVO.iqKey,true)},"Pré-visualizar"),
-    el("button",{class:"btn primary",type:"button",...(f.length?{disabled:"disabled"}:{}),onclick:()=>evoIqImprimir(id,EVO.iqKey,false)},"Imprimir intercorrência"));
+    el("button",{class:"btn primary",type:"button",...(f.length?{disabled:"disabled"}:{}),onclick:()=>evoIqImprimir(id,EVO.iqKey,false)},"Salvar e imprimir"));
 }
 function evoIqHtml(id,d){
   const b=SV.med.beds.find(x=>x.id===id), p=pacOf(id), c=evoC(id), adm=evoAdmDoc(id,false);
@@ -6472,6 +6528,7 @@ function evoIqImprimir(id,n,previa){
     return;
   }
   if(!EVO_DOCS[n]) evoIqSalva(d);
+  if(evoSalvaAntes(()=>evoIqImprimir(id,n,previa))) return;
   $("#printArea").innerHTML=`<style>${EVO_DIA_CSS}</style>`+html; window.print();
   evoGuardaVersao(d,html); if(view==="evo") renderEvo();
 }
