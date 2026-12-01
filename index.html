@@ -151,6 +151,8 @@ input.txt{width:100%;border:1px solid var(--line);border-radius:6px;padding:8px 
 .chip button:hover{background:rgba(0,0,0,.1)}
 .dd .opt.new.fora{color:#8a4b00;background:#fff6e5}.dd .opt.new.fora small{display:block;font-weight:400;font-size:12px;color:#8a6100;margin-top:2px}
 .cul-aviso ul{margin:8px 0 12px;padding-left:20px}.cul-aviso li{margin:6px 0}.cul-aviso .ex{color:var(--muted);font-size:13px}
+.chip-alca{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:#5b8a82;font-size:15px;line-height:1;padding:0 2px;margin-left:-4px;border-radius:4px}.chip-alca:hover,.chip-alca:focus-visible{background:rgba(0,0,0,.07);outline:none}
+.chip.arrastando{opacity:.45}.chip.alvo-antes{box-shadow:-3px 0 0 var(--accent)}.chip.alvo-depois{box-shadow:3px 0 0 var(--accent)}body.arrastando-chip,body.arrastando-chip *{cursor:grabbing!important}
 .chip-ed{border:1.5px solid var(--accent);border-radius:14px;padding:3px 10px;font-size:14px;min-width:120px;max-width:100%;outline:none}
 .dd{position:absolute;left:-1px;right:-1px;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(20,40,38,.16);max-height:260px;overflow-y:auto;padding:4px}
 .dd[hidden]{display:none}
@@ -1135,6 +1137,43 @@ function addToList(key,name){
 
 /* ============ Seletor com lista que aprende ============ */
 /* opts: {key, get(), set(arr|str), single, placeholder} */
+/* alça para reordenar os itens (chips) de uma lista: arrastar com mouse ou dedo, ou setas do teclado.
+   lista = elemento cujos filhos .chip são os itens, na ordem; mover(de,para) muda a ordem e redesenha. */
+function chipAlca(lista,nome,mover){
+  const h=el("span",{class:"chip-alca",tabindex:"0",role:"button",title:"Arraste para mudar a ordem (ou use as setas)","aria-label":"Mudar a ordem de "+nome},"⠿");
+  const itens=()=>[...lista.children].filter(x=>x.classList&&x.classList.contains("chip"));
+  h.addEventListener("click",e=>e.stopPropagation());
+  h.addEventListener("mousedown",e=>e.stopPropagation());
+  h.addEventListener("keydown",e=>{ const L=itens(), de=L.indexOf(h.parentElement); if(de<0) return;
+    const d=/^Arrow(Left|Up)$/.test(e.key)?-1:/^Arrow(Right|Down)$/.test(e.key)?1:0; if(!d) return;
+    e.preventDefault(); e.stopPropagation(); const para=de+d; if(para<0||para>=L.length) return;
+    mover(de,para); setTimeout(()=>{ const n=itens()[para]; const a=n&&n.querySelector(".chip-alca"); if(a) a.focus(); },0); });
+  h.addEventListener("pointerdown",e=>{
+    if(e.button>0) return; e.preventDefault(); e.stopPropagation();
+    const chip=h.parentElement, L=itens(), de=L.indexOf(chip); if(de<0) return;
+    const x0=e.clientX, y0=e.clientY; let ativo=false, alvo=null, depois=false;
+    try{ h.setPointerCapture(e.pointerId); }catch(er){}
+    const limpa=()=>L.forEach(c=>c.classList.remove("alvo-antes","alvo-depois"));
+    const mov=ev=>{
+      if(!ativo){ if(Math.abs(ev.clientX-x0)+Math.abs(ev.clientY-y0)<5) return; ativo=true; chip.classList.add("arrastando"); document.body.classList.add("arrastando-chip"); }
+      ev.preventDefault(); limpa(); alvo=null;
+      let best=1e9; L.forEach(c=>{ if(c===chip) return; const r=c.getBoundingClientRect();
+        const dy=ev.clientY<r.top?r.top-ev.clientY:ev.clientY>r.bottom?ev.clientY-r.bottom:0, dx=ev.clientX<r.left?r.left-ev.clientX:ev.clientX>r.right?ev.clientX-r.right:0, dd=dy*4+dx;
+        if(dd<best){ best=dd; alvo=c; depois=ev.clientX>r.left+r.width/2; } });
+      if(alvo) alvo.classList.add(depois?"alvo-depois":"alvo-antes");
+    };
+    const fim=ev=>{
+      h.removeEventListener("pointermove",mov); h.removeEventListener("pointerup",fim); h.removeEventListener("pointercancel",fim);
+      chip.classList.remove("arrastando"); document.body.classList.remove("arrastando-chip"); limpa();
+      if(!ativo||!alvo||ev.type==="pointercancel") return;
+      let para=L.indexOf(alvo)+(depois?1:0); if(para>de) para--;
+      if(para!==de) mover(de,para);
+    };
+    h.addEventListener("pointermove",mov); h.addEventListener("pointerup",fim); h.addEventListener("pointercancel",fim);
+  });
+  return h;
+}
+function moveItem(a,de,para){ const [x]=a.splice(de,1); a.splice(para,0,x); return a; }
 function picker(opts){
   const host=el("div",{class:"picker"});
   const chips=el("span",{style:"display:contents"});
@@ -1148,7 +1187,9 @@ function picker(opts){
     chips.innerHTML="";
     if(opts.single){ if(document.activeElement!==input) input.value=opts.get()||""; return; }
     opts.get().forEach((v,i)=>{
-      const chip=el("span",{class:"chip",title:"Duplo clique para editar"},v,el("button",{type:"button","aria-label":"Remover "+v,
+      const chip=el("span",{class:"chip",title:"Duplo clique para editar"},
+        opts.ordenar?chipAlca(chips,v,(de,para)=>{ opts.set(moveItem(opts.get().slice(),de,para)); afterChange(); renderChips(); }):null,
+        v,el("button",{type:"button","aria-label":"Remover "+v,
         onmousedown:e=>e.preventDefault(),
         onclick:e=>{ e.stopPropagation(); const a=opts.get().slice(); a.splice(i,1); opts.set(a); renderChips(); renderDD(); }},"×"));
       let t0=0;            // duplo clique / duplo toque (no celular o dblclick nem sempre dispara)
@@ -1512,7 +1553,7 @@ function renderEditor(){
   ),readm,precBox));
 
   const listCard=(title,key,prop,ph)=>el("div",{class:"card"},el("h3",{},title),
-    picker({key,placeholder:ph,get:()=>b[prop],set:v=>b[prop]=v}));
+    picker({key,placeholder:ph,ordenar:key==="problemas",get:()=>b[prop],set:v=>b[prop]=v}));
   put("id",listCard(S.svc==="enf"?"Problemas / Hipóteses Diagnósticas":"Lista de problemas","problemas","problemas","Clique para ver os diagnósticos ou digite um novo"));
 
   // dispositivos
@@ -5579,7 +5620,8 @@ function evoAdmExames(id,b,onRe){
 function evoProbChips(probs,onRe){
   const box=el("div",{class:"picker"});
   probs.forEach((x,i)=>{
-    const chip=el("span",{class:"chip",title:"Duplo clique para editar"},x,el("button",{type:"button","aria-label":"Remover "+x,onclick:e=>{ e.stopPropagation(); probs.splice(i,1); onRe(); }},"×"));
+    const chip=el("span",{class:"chip",title:"Duplo clique para editar · arraste ⠿ para mudar a ordem"},chipAlca(box,x,(de,para)=>{ moveItem(probs,de,para); onRe(); }),
+      x,el("button",{type:"button","aria-label":"Remover "+x,onclick:e=>{ e.stopPropagation(); probs.splice(i,1); onRe(); }},"×"));
     let t0=0;
     chip.addEventListener("click",e=>{ const t=Date.now(); if(t-t0>=450){ t0=t; return; } t0=0; e.preventDefault();
       let done=false; const ed=el("input",{type:"text",class:"chip-ed",value:x,size:Math.max(12,x.length+2),"aria-label":"Editar "+x});
@@ -5591,7 +5633,7 @@ function evoProbChips(probs,onRe){
       ed.addEventListener("blur",()=>fim(true));
       chip.replaceWith(ed); ed.focus(); ed.select(); });
     box.append(chip); });
-  const add=el("input",{list:"evoProbList",placeholder:probs.length?"Digite e tecle Enter · duplo clique no item para editar":"Digite e tecle Enter"});
+  const add=el("input",{list:"evoProbList",placeholder:probs.length?"Digite e tecle Enter · duplo clique edita · ⠿ arrasta":"Digite e tecle Enter"});
   add.addEventListener("keydown",e=>{ if(e.key==="Enter"&&add.value.trim()){ e.preventDefault(); const v=add.value.replace(/\s+/g," ").trim(); if(!probs.some(y=>norm(y)===norm(v))) probs.push(v); onRe(); } });
   box.append(add);
   return box;
@@ -6701,7 +6743,7 @@ const evoGavSec=(t,...k)=>el("div",{class:"ev-gv-s"},el("h4",{},t),...k);
 function evoGavPass(b,body,foot){
   const pr=precTxt(b);
   if(pr) body.append(el("div",{class:"ev-gv-prec"},"Precaução: "+pr));
-  body.append(evoGavSec("Problemas",picker({key:"problemas",placeholder:"Escolher ou digitar um problema",get:()=>b.problemas,set:v=>{ b.problemas=v; afterChange(); }})));
+  body.append(evoGavSec("Problemas",picker({key:"problemas",ordenar:true,placeholder:"Escolher ou digitar um problema",get:()=>b.problemas,set:v=>{ b.problemas=v; afterChange(); }})));
   body.append(pfCard(b,el("div",{},el("label",{class:"lbl pf-outras"},"Outras pendências (uma por linha)"),linesBox(b,"pend","pend","Ex.: Conversar com a família às 16h"))));
   body.append(evoGavSec("Condutas do passômetro",linesBox(b,"condutas","condutas","Ex.: Desmame de noradrenalina, alvo PAM ≥ 65")));
   const ic=(b.interc||[]).filter(x=>x&&x.nome);
