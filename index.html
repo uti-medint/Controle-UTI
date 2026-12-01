@@ -6395,7 +6395,7 @@ function evoDrogasPadrao(){
     d("Dobutamina","dva",250,"mg",20,"mcg/kg/min",[_dil("Padrão",1,250),_dil("Dobrada",2,250)]),
     d("Dopamina","dva",50,"mg",10,"mcg/kg/min",[_dil("Padrão",5,250)]),
     d("Adrenalina","dva",1,"mg",1,"mcg/kg/min",[_dil("Padrão",10,100)]),
-    d("Azul de metileno 4%","dva",200,"mg",5,"mg/kg/h",[_dil("Padrão",5,100)]),
+    d("Azul de metileno 4%","dva",80,"mg",2,"mg/kg/h",[_dil("Padrão",5,100)]),   /* ampola de 2 mL a 4% = 80 mg */
     d("Midazolam","sed",50,"mg",10,"mg/kg/h",[_dil("Padrão",3,250)]),
     d("Fentanil","sed",500,"mcg",10,"mcg/kg/h",[_dil("Padrão",4,250)]),
     d("Cetamina","sed",500,"mg",10,"mg/kg/h",[_dil("Padrão",4,250)]),
@@ -6428,7 +6428,10 @@ function evoNorm(n,v){
   const base=n==="cfgevo:drogas"?evoDrogasPadrao():n==="cfgevo:protocolos"?evoProtocolosPadrao():evoPerfisPadrao();
   if(!v||typeof v!=="object") return base;
   if(n==="usr:perfis") return {perfis:(v.perfis&&typeof v.perfis==="object")?v.perfis:base.perfis,hist:Array.isArray(v.hist)?v.hist:[]};
-  return {lista:Array.isArray(v.lista)?v.lista:base.lista,hist:Array.isArray(v.hist)?v.hist:[]};
+  const lista=Array.isArray(v.lista)?v.lista:base.lista;
+  if(n==="cfgevo:drogas") lista.forEach(dr=>{   /* correção: a ampola do azul de metileno 4% é de 2 mL (80 mg), não 5 mL (200 mg) */
+    const a=dr&&dr.amp; if(a&&/azul de metileno/.test(norm(dr.nome||""))&&a.un==="mg"&&Number(a.qtd)===200&&Number(a.vol)===5){ a.qtd=80; a.vol=2; } });
+  return {lista,hist:Array.isArray(v.hist)?v.hist:[]};
 }
 function evoData(n){ return EVO_D[n]||(EVO_D[n]=evoNorm(n,null)); }
 function evoPerfil(email){ const d=evoData("usr:perfis").perfis; return d[email]||EVO_PERFIS[email]||null; }
