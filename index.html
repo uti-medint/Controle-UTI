@@ -2618,6 +2618,7 @@ async function pushDirty(force){
         /* folhas da Evolução médica: junta campo a campo (o que eu mudei + o que o outro computador mudou) */
         if(n.startsWith("evo:")&&cur&&cur.value){ let base={}; try{ if(synced[n]) base=JSON.parse(synced[n]); }catch(e){}
           if(base){ EVO_DOCS[n]=evoMerge3(base,getPart(n),cur.value); versions[n]=cur.v; synced[n]=JSON.stringify(cur.value); again=true; if(view==="evo") needRender=true; continue; } }
+        if(cur&&mesclaAuto({part:n,v:cur.v,value:cur.value,by:cur.by})){ again=true; continue; }
         if(cur){ pending[n]={ev:{part:n,v:cur.v,value:cur.value,by:cur.by},conflict:true}; renderBanner(); }
         continue;
       }
@@ -2725,8 +2726,44 @@ function onRemote(ev){
     else { SHARED.lists[k]=ev.value; synced[ev.part]=serialize(ev.part); }
     return;
   }
+  if(dirty&&mesclaAuto(ev)) return;   /* mexemos em campos diferentes: junta sem perguntar */
   if(dirty||(isOpen(ev.part)&&editingNow())){ pending[ev.part]={ev,conflict:dirty}; renderBanner(); return; }
   applyRemote(ev);
+}
+/* ---- junção automática (folhas da Evolução, cadastro do leito, passômetros) ----
+   base = última versão sincronizada; mine = o que está nesta tela; theirs = o que veio do outro computador.
+   Campo mudado só de um lado: fica a mudança. Mudado dos dois lados com valores diferentes: conflito de verdade.
+   A junção é feita no próprio objeto (as telas abertas continuam ligadas a ele). */
+const MESCLA_PARTES=/^(evo:|pac:|bed:|nbed:)/;
+const ehObj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+function mescla3(base,mine,theirs,aplica,conf,cam){
+  base=ehObj(base)?base:{};
+  new Set([...Object.keys(mine),...Object.keys(theirs)]).forEach(k=>{
+    const b=base[k], m=mine[k], t=theirs[k], jb=JSON.stringify(b), jm=JSON.stringify(m), jt=JSON.stringify(t);
+    if(jt===jb||jm===jt) return;                                    /* só eu mudei, ou mudamos igual */
+    if(ehObj(m)&&ehObj(t)){ mescla3(b,m,t,aplica,conf,cam+k+"."); return; }   /* desce sem trocar o objeto */
+    if(jm===jb){                                                     /* só o outro mudou */
+      if(!aplica) return;
+      if(t===undefined) delete mine[k];
+      else if(Array.isArray(m)&&Array.isArray(t)){ m.length=0; m.push(...JSON.parse(jt)); }
+      else mine[k]=JSON.parse(jt);
+      return;
+    }
+    if(k==="upd"){ if(aplica) mine[k]=Math.max(Number(m)||0,Number(t)||0); return; }   /* carimbos de hora/autor não são conflito */
+    if(k==="by"||k==="cid") return;
+    conf.push(cam+k);                                                /* os dois mudaram o mesmo campo */
+  });
+}
+function mesclaAuto(ev){
+  const n=ev.part; if(!MESCLA_PARTES.test(n)||!ehObj(ev.value)) return false;
+  const mine=getPart(n); if(!ehObj(mine)) return false;
+  let base; try{ base=JSON.parse(synced[n]); }catch(e){ return false; }
+  const conf=[]; mescla3(base,mine,ev.value,false,conf,"");
+  if(conf.length) return false;
+  mescla3(base,mine,ev.value,true,[],"");
+  versions[n]=ev.v; synced[n]=JSON.stringify(ev.value); delete pending[n]; renderBanner();
+  needRender=true; if(view==="med"||view==="enf") renderNav();
+  save(); return true;
 }
 function onChange(c){
   if(c.type==="removed"&&c.part.startsWith("evo:")){   /* internação levada para o arquivo por outro computador */
@@ -2757,7 +2794,7 @@ function flushPending(){
   });
 }
 function renderBanner(){
-  const bn=$("#netBanner"), keys=Object.keys(pending);
+  const bn=$("#netBanner"), keys=Object.keys(pending).filter(k=>pending[k]&&pending[k].conflict);   /* sem conflito: entra sozinho ao sair do campo */
   if(!keys.length){ bn.hidden=true; bn.innerHTML=""; return; }
   const k=keys[0], p=pending[k]; bn.hidden=false; bn.innerHTML="";
   bn.append(el("span",{},`⚠ ${p.ev.by||"Outro usuário"} atualizou: ${labelOf(k)}.${p.conflict?" Suas alterações nesse item ainda não foram salvas.":""}`),
@@ -4836,9 +4873,9 @@ function evoSet(id,k,v){
   if(v===""||v==null) delete c[k]; else c[k]=v;
   c.upd=Date.now(); c.by=EVO.eu; save();
 }
-/* ---- nº de internação: 4 ou 5 dígitos, em sequência (o prontuário tem campo próprio) ---- */
+/* ---- nº de internação: 5 dígitos, em sequência (o prontuário tem campo próprio) ---- */
 const EVO_NINT_ALERTA="ATENÇÃO, CHECAR NÚMERO DE INTERNAÇÃO DO SISTEMA DA UTI";
-function evoNintFmt(v){ return /^\d{4,5}$/.test(String(v||"").trim()); }
+function evoNintFmt(v){ return /^\d{5}$/.test(String(v||"").trim()); }
 /* nº de internação de todos os pacientes conhecidos (internados agora e com alta), menos a internação "pid" */
 function evoNintsConhecidos(pid){
   const out=[];
@@ -4850,7 +4887,7 @@ function evoNintsConhecidos(pid){
 /* confere o número: devolve "" se está bom, ou o motivo do alerta */
 function evoNintProblema(v,pid,pront){
   v=String(v||"").trim(); if(!v) return "";
-  if(!evoNintFmt(v)) return /\D/.test(v)?"O nº de internação tem só números (4 ou 5 dígitos), sem letras, pontos ou traços. “"+v+"” parece ser outro código (prontuário, atendimento, convênio).":"O nº de internação tem 4 ou 5 dígitos. “"+v+"” tem "+v.length+(v.length===1?" dígito":" dígitos")+": parece ser outro código (prontuário, atendimento, convênio).";
+  if(!evoNintFmt(v)) return /\D/.test(v)?"O nº de internação tem só números (5 dígitos), sem letras, pontos ou traços. “"+v+"” parece ser outro código (prontuário, atendimento, convênio).":"O nº de internação tem 5 dígitos. “"+v+"” tem "+v.length+(v.length===1?" dígito":" dígitos")+": parece ser outro código (prontuário, atendimento, convênio).";
   if(pront&&String(pront).replace(/\D/g,"")===v) return "O número digitado é igual ao do prontuário deste paciente.";
   const L=evoNintsConhecidos(pid), dup=L.find(x=>x.nint===v);
   if(dup) return "O nº "+v+" já está registrado para outro paciente: "+(dup.nome||"sem nome")+".";
@@ -4870,9 +4907,9 @@ function evoNintConfirma(v,pid,pront){
 }
 /* campo do nº de internação: grava só ao sair do campo, depois de conferido */
 function evoNintCampo(get,set,pid,pront){
-  const i=el("input",{class:"txt",value:get()||"",inputmode:"numeric",maxlength:"12",autocomplete:"off",placeholder:"ex.: 1023 (não é o prontuário)"});
+  const i=el("input",{class:"txt",value:get()||"",inputmode:"numeric",maxlength:"12",autocomplete:"off",placeholder:"5 dígitos (não é o prontuário)"});
   const av=el("div",{class:"ev-warn"});
-  const dica=()=>{ const v=i.value.trim(); av.textContent=v&&(/\D/.test(v)||v.length>5)?"⚠ Só os 4 ou 5 dígitos do nº de internação (não é o prontuário).":""; };
+  const dica=()=>{ const v=i.value.trim(); av.textContent=v&&(/\D/.test(v)||v.length>5)?"⚠ Só os 5 dígitos do nº de internação (não é o prontuário).":""; };
   i.addEventListener("input",dica);
   i.addEventListener("change",()=>{
     const v=i.value.trim(), ant=get()||"";
@@ -7315,10 +7352,10 @@ function evoArqEditor(){
       pr.addEventListener("input",()=>{ const v=pr.value.trim(); if(v) ce().pront=v; else delete ce().pront; salvar(true); });
       wrap.append(el("div",{class:"card"},el("h3",{},"Identificação"),
         el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px"},
-          el("div",{},el("label",{class:"lbl"},"Nº de internação"),evoNintCampo(()=>ce().nint,(v,conf)=>{ const x=ce();
+          el("div",{},el("label",{class:"lbl ev-req"},"Nº de internação"),evoNintCampo(()=>ce().nint,(v,conf)=>{ const x=ce();
               if(v) x.nint=v; else delete x.nint; if(conf) x.nintConf=v; else delete x.nintConf; x.upd=Date.now(); x.by=EVO.eu; salvar(); },()=>pid,()=>ce().pront),
-            el("small",{class:"hint",style:"display:block;margin:2px 0 0"},"4 ou 5 dígitos")),
-          el("div",{},el("label",{class:"lbl"},"Prontuário"),pr)),
+            el("small",{class:"hint",style:"display:block;margin:2px 0 0"},"5 dígitos")),
+          el("div",{},el("label",{class:"lbl"},"Prontuário (opcional)"),pr)),
         el("p",{class:"hint",style:"margin:10px 0 0"},"A correção fica no prontuário desta internação e vale para a busca e para as folhas reimpressas.")));
     }
   } else if(tab==="tl"){
@@ -7823,9 +7860,9 @@ function evoEditor(){
       el("div",{},lab("Data de nascimento",true),nasc,idadeAviso),
       el("div",{},lab("Idade"),idadeOut),
       el("div",{},lab("Sexo",true),tog("sexo",[["F","Feminino"],["M","Masculino"]])),
-      el("div",{},lab("Nº de internação"),evoNintCampo(()=>c.nint,(v,conf)=>{ evoSet(id,"nintConf",conf?v:""); evoSet(id,"nint",v); evoNavRefresh(); },()=>p.pid,()=>c.pront),
-        el("small",{class:"hint",style:"display:block;margin:2px 0 0"},"4 ou 5 dígitos · obrigatório na 1ª evolução")),
-      el("div",{},lab("Prontuário"),inp("pront",{inputmode:"numeric",autocomplete:"off",placeholder:"nº do prontuário"})),
+      el("div",{},lab("Nº de internação",true),evoNintCampo(()=>c.nint,(v,conf)=>{ evoSet(id,"nintConf",conf?v:""); evoSet(id,"nint",v); evoNavRefresh(); },()=>p.pid,()=>c.pront),
+        el("small",{class:"hint",style:"display:block;margin:2px 0 0"},"5 dígitos · obrigatório na 1ª evolução")),
+      el("div",{},lab("Prontuário (opcional)"),inp("pront",{inputmode:"numeric",autocomplete:"off",placeholder:"nº do prontuário"})),
       el("div",{},lab("Convênio"),evoPlanoCampo(id)),
       el("div",{},lab("Admissão na UTI"),el("div",{class:"ev-ro"},b.admissao?fmtDate(b.admissao,true):"—",dias!=null?el("small",{}," · "+dias+(dias===1?" dia":" dias")+" internado"+(dias===1?"":"s")+" na UTI"):null)))));
   wrap.append(el("div",{class:"card"},el("h3",{},"Medidas"),
