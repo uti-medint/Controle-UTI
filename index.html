@@ -6114,7 +6114,7 @@ function evoDiaEditor(id){
   const VIS=4, rec=L.slice(-VIS), ant=L.slice(0,Math.max(0,L.length-VIS)).reverse();
   const admD=EVO_DOCS[evoAdmPart(id)], admT=admD&&/^\d{4}-\d{2}-\d{2}T/.test(String(admD.dataHora||""))?evoTurno(admD.dataHora):null;
   const selAnt=ant.length?el("select",{class:"txt ev-ant-sel"+(ant.includes(EVO.evoKey)?" on":""),"aria-label":"Evoluções anteriores",onchange:e=>{ if(e.target.value){ EVO.evoKey=e.target.value; evoTopo(); renderEvo(); } }},
-      el("option",{value:""},`Anteriores (${ant.length}) ▾`),ant.map(n=>{ const o=el("option",{value:n},evoDiaRotulo(n)+(EVO_DOCS[n].impresso?" ✓":"")); if(n===EVO.evoKey) o.selected=true; return o; })):null;
+      el("option",{value:""},`Anteriores (${ant.length})`),ant.map(n=>{ const o=el("option",{value:n},evoDiaRotulo(n)+(EVO_DOCS[n].impresso?" ✓":"")); if(n===EVO.evoKey) o.selected=true; return o; })):null;
   const chips=el("div",{class:"ev-togs",style:"margin-bottom:12px;align-items:center"},el("span",{class:"hint",style:"margin:0 6px 0 0"},"Evoluções desta internação:"),
     admD&&!EVO_CTX?el("button",{type:"button",class:"tog sm ev-adm-chip",title:"O adendo de internação vale como a evolução do turno da admissão",onclick:()=>{ EVO.tab="adm"; evoTopo(); renderEvo(); }},
       "Adendo"+(admT?` = ${EVO_TURNO[admT.tipo]==="diurna"?"Diurna":"Noturna"} ${fmtDate(admT.data)}`:"")+(admD.impresso?" ✓":"")):null,
