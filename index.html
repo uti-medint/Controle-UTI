@@ -238,6 +238,9 @@ textarea.txt.lines:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 .saved.bad{color:var(--danger);font-weight:600}
 .net-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff6e5;border-bottom:1px solid #f0cf8a;color:#6b4300;padding:8px 20px;font-weight:600}
 .net-banner[hidden]{display:none}
+.ev-ant-sel{width:auto;min-width:150px;padding:5px 8px;font-size:13.5px;border-radius:8px}
+.ev-ant-sel.on{border-color:var(--accent,#0f6b5e);background:#e8f4f1;font-weight:700}
+.tog.ev-adm-chip{border-style:dashed}
 .net-banner.conf{position:sticky;top:0;z-index:59;background:#fff0e0;border-bottom:3px solid #e07b00;color:#5a2d00;padding:12px 20px;font-weight:500;font-size:15px}
 .net-banner.conf .conf-ico{font-size:24px;line-height:1}
 .net-banner.conf .conf-txt{flex:1;min-width:240px}
@@ -3228,7 +3231,7 @@ function hubIni(t){ return new Date(t.data+"T"+(t.tipo==="D"?"07:00":"19:00")).g
 function hubPass(svc){ const t=evoTurno(), ini=hubIni(t), beds=(SV[svc].beds||[]).filter(b=>b.nome); return {n:beds.length,ok:beds.filter(b=>(b.upd||0)>=ini).length}; }
 function hubResumo(){
   const t=evoTurno(), beds=evoOcupados();
-  const st=beds.map(b=>evoStatus(b.id,evoDiaPart(b.id,t)).k), feitas=st.filter(k=>k==="imp"||k==="pronta").length;
+  const st=beds.map(b=>evoStatusTurno(b.id,t).k), feitas=st.filter(k=>k==="imp"||k==="pronta").length;
   const aberto=xd&&xd.leito&&(xd.lab.sel.length||xd.lab.gaso||(xd.lab.livres||[]).length||xd.img.length||xd.livre.length)?xd.leito:"";
   return {t,n:beds.length,feitas,passOk:hubPass("med").ok,aberto,ult:SHARED.ped[0]||null,parPend:SHARED.par.filter(r=>!parRespondido(r)).length};
 }
@@ -6107,14 +6110,32 @@ function evoDiaEditor(id){
   if(!EVO.evoKey||!EVO.evoKey.startsWith("evo:"+p.pid+":")) EVO.evoKey=EVO_DOCS[atual]?atual:(EVO_CTX?(L[L.length-1]||""):"");
   if(EVO.evoKey&&EVO.evoKey===atual) EVO.destrava=atual;   /* continua liberada se o turno virar com ela aberta */
   /* barra com as evoluções desta internação */
+  /* só as últimas evoluções viram botões; as anteriores ficam numa lista (a linha do tempo mostra todas) */
+  const VIS=4, rec=L.slice(-VIS), ant=L.slice(0,Math.max(0,L.length-VIS)).reverse();
+  const admD=EVO_DOCS[evoAdmPart(id)], admT=admD&&/^\d{4}-\d{2}-\d{2}T/.test(String(admD.dataHora||""))?evoTurno(admD.dataHora):null;
+  const selAnt=ant.length?el("select",{class:"txt ev-ant-sel"+(ant.includes(EVO.evoKey)?" on":""),"aria-label":"Evoluções anteriores",onchange:e=>{ if(e.target.value){ EVO.evoKey=e.target.value; evoTopo(); renderEvo(); } }},
+      el("option",{value:""},`Anteriores (${ant.length}) ▾`),ant.map(n=>{ const o=el("option",{value:n},evoDiaRotulo(n)+(EVO_DOCS[n].impresso?" ✓":"")); if(n===EVO.evoKey) o.selected=true; return o; })):null;
   const chips=el("div",{class:"ev-togs",style:"margin-bottom:12px;align-items:center"},el("span",{class:"hint",style:"margin:0 6px 0 0"},"Evoluções desta internação:"),
-    L.map(n=>el("button",{type:"button",class:"tog sm"+(n===EVO.evoKey?" on":""),onclick:()=>{ EVO.evoKey=n; evoTopo(); renderEvo(); }},evoDiaRotulo(n)+(EVO_DOCS[n].impresso?" ✓":""))),
-    !EVO_DOCS[atual]&&!EVO_CTX?el("button",{type:"button",class:"btn primary small",onclick:()=>{ EVO.evoKey=evoDiaCriar(id,t); evoTopo(); renderEvo(); }},`+ Evolução ${EVO_TURNO[t.tipo]} de ${fmtDate(t.data)}`):null,
+    admD&&!EVO_CTX?el("button",{type:"button",class:"tog sm ev-adm-chip",title:"O adendo de internação vale como a evolução do turno da admissão",onclick:()=>{ EVO.tab="adm"; evoTopo(); renderEvo(); }},
+      "Adendo"+(admT?` = ${EVO_TURNO[admT.tipo]==="diurna"?"Diurna":"Noturna"} ${fmtDate(admT.data)}`:"")+(admD.impresso?" ✓":"")):null,
+    selAnt,
+    rec.map(n=>el("button",{type:"button",class:"tog sm"+(n===EVO.evoKey?" on":""),onclick:()=>{ EVO.evoKey=n; evoTopo(); renderEvo(); }},evoDiaRotulo(n)+(EVO_DOCS[n].impresso?" ✓":""))),
+    !EVO_DOCS[atual]&&!EVO_CTX&&!evoAdmCobre(id,t)?el("button",{type:"button",class:"btn primary small",onclick:()=>{ EVO.evoKey=evoDiaCriar(id,t); evoTopo(); renderEvo(); }},`+ Evolução ${EVO_TURNO[t.tipo]} de ${fmtDate(t.data)}`):null,
     el("button",{type:"button",class:"btn small",title:"Para registrar uma evolução esquecida",onclick:()=>evoDiaOutra(id)},"+ Outra data ou turno"));
   wrap.append(chips);
   const n=EVO.evoKey, d=n?EVO_DOCS[n]:null;
   if(!d&&EVO_CTX){ wrap.append(el("div",{class:"card",style:"text-align:center;padding:30px"},el("p",{style:"font-size:16px;margin:0 0 12px"},"Escolha a data e o turno da evolução."),
       el("button",{class:"btn primary",type:"button",onclick:()=>evoDiaOutra(id)},"+ Evolução de outra data ou turno"))); return wrap; }
+  if(!d&&evoAdmCobre(id,t)){
+    const hh=String(admD.dataHora).slice(11,16);
+    wrap.append(el("div",{class:"card",style:"text-align:center;padding:30px"},
+      el("p",{style:"font-size:16px;margin:0 0 6px"},`✓ A evolução ${EVO_TURNO[t.tipo]} de ${fmtDate(t.data)} é o próprio adendo de internação`+(hh?` (admissão às ${hh})`:"")+"."),
+      el("p",{class:"hint",style:"margin:0 0 14px"},`Não é preciso fazer outra evolução neste turno. A próxima evolução começa como cópia do adendo.`),
+      el("div",{style:"display:flex;gap:8px;justify-content:center;flex-wrap:wrap"},
+        el("button",{class:"btn primary",type:"button",onclick:()=>{ EVO.tab="adm"; evoTopo(); renderEvo(); }},admD.impresso?"Ver o adendo":"Abrir o adendo"),
+        el("button",{class:"btn",type:"button",onclick:()=>{ if(!confirm(`Fazer também uma evolução ${EVO_TURNO[t.tipo]} de ${fmtDate(t.data)}?\n\nO adendo já vale como a evolução deste turno.`)) return; EVO.evoKey=evoDiaCriar(id,t); renderEvo(); }},`Fazer evolução ${EVO_TURNO[t.tipo]} mesmo assim`))));
+    return wrap;
+  }
   if(!d){
     wrap.append(el("div",{class:"card",style:"text-align:center;padding:30px"},
       el("p",{style:"font-size:16px;margin:0 0 12px"},`Ainda não há evolução ${EVO_TURNO[t.tipo]} de ${fmtDate(t.data)} para este paciente.`),
@@ -6135,6 +6156,7 @@ function evoDiaEditor(id){
     wrap.append(el("div",{class:"ev-antiga",role:"alert"},
       el("div",{style:"flex:1;min-width:240px"},el("b",{},`Atenção: esta é a evolução ${EVO_TURNO[d.turno]} de ${fmtDate(d.data)}, não a do plantão atual (${rot}).`),
         el("div",{style:"margin-top:3px"},trava?"Aberta só para leitura. Para corrigir esta folha, clique em “Editar esta evolução antiga”.":"Você está editando a evolução de um plantão anterior.")),
+      !tem&&evoAdmCobre(id,t)?el("button",{class:"btn primary",type:"button",onclick:()=>{ EVO.tab="adm"; evoTopo(); renderEvo(); }},"Ir para o adendo (vale como a evolução "+rot+")"):
       el("button",{class:"btn primary",type:"button",onclick:()=>{ EVO.evoKey=EVO_DOCS[atual]?atual:evoDiaCriar(id,t); evoTopo(); renderEvo(); }},(tem?"Ir para a evolução ":"Iniciar a evolução ")+rot),
       trava?el("button",{class:"btn",type:"button",onclick:()=>{
         if(!confirm(`Editar a evolução ${EVO_TURNO[d.turno]} de ${fmtDate(d.data)}?\n\nEla NÃO é a evolução do plantão atual (${rot}).`+(d.impresso?"\n\nEsta evolução já foi impressa: depois da alteração, a folha impressa ficará diferente do sistema e será preciso reimprimi-la.":""))) return;
@@ -6496,6 +6518,19 @@ function evoDiaOutra(id,onOk){
 }
 
 /* ---- painel do plantão (tela inicial da Evolução médica) ---- */
+/* O adendo de internação vale como a evolução do turno em que o paciente foi admitido (data e hora da admissão):
+   nesse turno não se pede outra evolução. Se mesmo assim alguém fizer a evolução do turno, vale a evolução. */
+function evoAdmCobre(id,t){
+  const a=EVO_DOCS[evoAdmPart(id)]; if(!a||!t) return false;
+  const dh=String(a.dataHora||""); if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(dh)) return false;
+  const ta=evoTurno(dh); return ta.tipo===t.tipo&&ta.data===t.data;
+}
+function evoStatusTurno(id,t){
+  const n=evoDiaPart(id,t);
+  if(EVO_DOCS[n]||!evoAdmCobre(id,t)) return evoStatus(id,n);
+  const a=EVO_DOCS[evoAdmPart(id)];
+  return a.impresso?{k:"imp",txt:"feita no adendo de internação",adm:true}:{k:"and",txt:"no adendo de internação (em andamento)",adm:true};
+}
 function evoStatus(id,n){
   const d=EVO_DOCS[n]; if(!d) return {k:"nao",txt:"não iniciada"};
   if(d.impresso) return {k:"imp",txt:"impressa"+(d.upd>d.impresso+5000?" · editada depois":"")};
@@ -6509,7 +6544,7 @@ function evoPar24(){
 }
 function evoPainel(){
   const t=evoTurno(), beds=evoOcupados(), par=evoPar24();
-  const st=beds.map(b=>({b,n:evoDiaPart(b.id,t),s:evoStatus(b.id,evoDiaPart(b.id,t))}));
+  const st=beds.map(b=>({b,n:evoDiaPart(b.id,t),s:evoStatusTurno(b.id,t)}));
   const cnt=k=>st.filter(x=>x.s.k===k).length;
   const pend24=par?beds.flatMap(b=>par.map(tt=>evoDiaPart(b.id,tt))).filter(n=>EVO_DOCS[n]&&!EVO_DOCS[n].impresso):[];
   const box=el("div",{class:"card",style:"max-width:1000px;margin:0 auto 14px"},
@@ -6519,7 +6554,7 @@ function evoPainel(){
   if(par&&pend24.length&&Date.now()>=evoTurnoGet().fim-60*60000) box.append(el("div",{class:"ev-sign",style:"background:#fff6d6;border-color:#e6c25a;margin-bottom:10px"},
     el("b",{},`Plantão de 24h: ${pend24.length} evoluç${pend24.length>1?"ões aguardam":"ão aguarda"} impressão frente e verso. `),el("button",{class:"btn small",type:"button",onclick:()=>evoImprimirModal()},"Imprimir agora")));
   const cor={imp:"ok",pronta:"ok",and:"falta",nao:"falta"};
-  box.append(el("div",{class:"mapa-grid"},st.map(({b,n,s})=>el("button",{type:"button",class:"mapa-leito",onclick:()=>{ EVO.sel=b.id; EVO.tab="dia"; EVO.evoKey=EVO_DOCS[n]?n:""; evoTopo(); renderEvo(); }},
+  box.append(el("div",{class:"mapa-grid"},st.map(({b,n,s})=>el("button",{type:"button",class:"mapa-leito",onclick:()=>{ EVO.sel=b.id; EVO.tab=s.adm?"adm":"dia"; EVO.evoKey=EVO_DOCS[n]?n:""; evoTopo(); renderEvo(); }},
     el("div",{class:"ml-t"},el("b",{},bedLabel(b)),evoDiasUTI(b.admissao)!=null?el("span",{class:"ml-d"},"D"+evoDiasUTI(b.admissao)):null),
     el("div",{class:"ml-n"},b.nome),el("span",{class:"ev-st "+cor[s.k]},(t.tipo==="D"?"Diurna: ":"Noturna: ")+s.txt)))));
   return box;
@@ -8281,7 +8316,9 @@ function evoNav(beds){
       el("div",{class:"l2"},b.nome),
       el("span",{class:"ev-st "+(falt.length?"falta":"ok")},falt.length?"Cadastro: falta"+(falt.length>1?"m ":" ")+falt.length:"Cadastro completo"),
       adm?el("span",{class:"ev-st "+(adm.impresso?"ok":"falta"),style:"margin-left:4px"},adm.impresso?"Adendo ✓":"Adendo em andamento"):null,
-      (()=>{ const t=evoTurno(), dn=EVO_DOCS[evoDiaPart(b.id,t)]; const r=(t.tipo==="D"?"Diurna":"Noturna"); return el("span",{class:"ev-st "+(dn&&dn.impresso?"ok":"falta"),style:"margin-left:4px"},dn?(dn.impresso?r+" ✓":(evoDiaFaltam(b.id,dn).length?r+" em andamento":r+" pronta")):r+" pendente"); })()));
+      (()=>{ const t=evoTurno(), dn=EVO_DOCS[evoDiaPart(b.id,t)]; const r=(t.tipo==="D"?"Diurna":"Noturna");
+        if(!dn&&evoAdmCobre(b.id,t)) return el("span",{class:"ev-st "+(adm&&adm.impresso?"ok":"falta"),style:"margin-left:4px",title:"O adendo de internação vale como a evolução deste turno"},r+" = adendo");
+        return el("span",{class:"ev-st "+(dn&&dn.impresso?"ok":"falta"),style:"margin-left:4px"},dn?(dn.impresso?r+" ✓":(evoDiaFaltam(b.id,dn).length?r+" em andamento":r+" pronta")):r+" pendente"); })()));
   });
   return nav;
 }
