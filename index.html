@@ -417,6 +417,21 @@ textarea.txt.lines:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 .cul-perf{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:8px}
 .cul-perf[hidden]{display:none}
 .cul-grp{display:flex;gap:10px;align-items:flex-start;margin:4px 0}
+.cul-perf-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 6px}
+.cul-ajuda{background:none;border:0;padding:0;color:var(--accent);font-weight:700;font-size:13px;cursor:pointer;text-decoration:underline}
+.cul-leg{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-left:auto}
+.cul-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1.5px solid var(--accent);background:var(--accent-soft);margin-left:6px}
+.cul-leg i.mr{border-color:var(--atb);background:var(--atb-soft)}
+.cul-aj-grp{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:8px 12px;margin:0 0 10px}
+.cul-aj-grp.mr{border-left-color:var(--atb)}
+.cul-aj-grp h4{margin:2px 0 6px}
+.cul-aj-it{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px dashed var(--line);font-size:14px}
+.cul-aj-sig{font-weight:800}
+.cul-aj-reg{display:flex;gap:10px;padding:6px 0;font-size:14px}
+.cul-aj-reg>span{font-weight:900;width:18px;flex:none}
+.cul-aj-reg.ok>span{color:#2e7d32}.cul-aj-reg.no>span{color:#c0392b}
+.cul-aj-ex{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0 0 8px;font-size:14px}
+@media(max-width:700px){.cul-aj-it{grid-template-columns:1fr;gap:2px}.cul-leg{margin-left:0}}
 .cul-gt{width:110px;flex:none;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding-top:7px}
 .cul-cks{display:flex;flex-wrap:wrap;gap:6px;flex:1;align-items:center}
 .cul-cks input.txt{flex:1;min-width:220px}
@@ -4505,6 +4520,63 @@ function culAvisoLista(){
   close=openModal("Atenção ao lançar culturas",body);
 }
 function culNova(data){ return {data:data||"",sitio:"",germe:"",perfil:[],virus:[],outro:"",outroOn:false,res:"pend"}; }
+/* ---- ajuda dos perfis de antibiograma: o que cada caixa significa e como marcar (apoio ao preenchimento, não à conduta) ---- */
+const CUL_AJUDA={
+  "ESBL – Resistência a cefalosporinas/penicilinas":["Betalactamase de espectro estendido","Inativa penicilinas, cefalosporinas (inclusive de 3ª e 4ª geração) e aztreonam. Os carbapenêmicos costumam manter ação.","E. coli, Klebsiella pneumoniae"],
+  "AmpC":["Betalactamase AmpC","Inativa cefalosporinas de 1ª a 3ª geração e a cefoxitina; não é inibida pelo clavulanato. Cefepime e carbapenêmicos costumam manter ação.","Enterobacter, Citrobacter freundii, Serratia"],
+  "KPC":["Carbapenemase KPC (Klebsiella pneumoniae carbapenemase)","Inativa os carbapenêmicos e os demais betalactâmicos.","Klebsiella pneumoniae e outras enterobactérias"],
+  "Metalo-betalactamase":["Carbapenemase do tipo metalo (NDM, VIM, IMP)","Inativa os carbapenêmicos e NÃO é inibida pelo avibactam: ceftazidima-avibactam sozinha não age.","Enterobactérias, Pseudomonas aeruginosa"],
+  "OXA-48":["Carbapenemase OXA-48","Carbapenemase de classe D; pode ter resistência baixa aos carbapenêmicos no antibiograma.","Klebsiella pneumoniae e outras enterobactérias"],
+  "Resistente a carbapenêmicos":["Resistência a carbapenêmicos sem mecanismo informado","Use quando o laudo mostra resistência a imipenem/meropenem/ertapenem e não diz qual carbapenemase.","Acinetobacter baumannii, Pseudomonas, enterobactérias"],
+  "MRSA":["S. aureus resistente à oxacilina (meticilina)","Resistente aos betalactâmicos usuais (oxacilina, cefalosporinas, carbapenêmicos).","Staphylococcus aureus"],
+  "VRE – Enterococo resistente a vancomicina":["Enterococo resistente à vancomicina","Só para Enterococcus.","Enterococcus faecium, E. faecalis"],
+  "Resistente a vancomicina":["Resistência à vancomicina (germe que não é enterococo)","Para outro germe com resistência ou sensibilidade reduzida à vancomicina; enterococo vai em VRE.","Staphylococcus aureus (raro)"],
+  "Resistente a polimixina":["Resistência à polimixina B / colistina","Marque quando o laudo mostrar resistência à polimixina.","Klebsiella pneumoniae, Acinetobacter"],
+  "Resistente a fluconazol":["Fungo resistente ao fluconazol","Para leveduras (Candida) com resistência ao fluconazol no antifungigrama.","Candida krusei, C. glabrata, C. auris"],
+  "MDR (multirresistente)":["Multirresistente","Não sensível a pelo menos 1 antimicrobiano em 3 ou mais classes diferentes.",""],
+  "XDR (extensivamente resistente)":["Extensivamente resistente","Sensível a no máximo 1 ou 2 classes de antimicrobianos.",""],
+  "PDR (pan-resistente)":["Pan-resistente","Resistente a todos os antimicrobianos testados.",""],
+  "Pan-sensível":["Pan-sensível","Sensível a todos os antimicrobianos testados.",""],
+  "MSSA":["S. aureus sensível à oxacilina","Staphylococcus aureus sem resistência à oxacilina.","Staphylococcus aureus"],
+  "Sensível a carbapenêmicos":["Sensível a carbapenêmicos","Registra que os carbapenêmicos continuam sendo opção.",""],
+  "Sensível a polimixina":["Sensível a polimixina","Registra que a polimixina continua sendo opção.",""],
+  "Sensível a ceftazidima-avibactam":["Sensível a ceftazidima-avibactam","Registra que a ceftazidima-avibactam continua sendo opção.",""]
+};
+function culPerfisAjuda(){
+  let aba="sig";
+  const corpo=el("div"), tabs=el("div",{class:"ev-tabs",style:"margin-bottom:12px"});
+  const aviso=()=>el("div",{class:"ev-sign",style:"background:#fff6d6;border-color:#e6c25a;margin:0 0 12px"},
+    el("b",{},"Resistência e Classificação contam como germe multirresistente "),"no relatório mensal de culturas (indicador e lista de isolamento). As caixas de Sensibilidade são só informativas.");
+  function draw(){
+    tabs.innerHTML=""; corpo.innerHTML="";
+    [["sig","O que cada caixa significa"],["como","Como marcar corretamente"]].forEach(([k,l])=>tabs.append(el("button",{type:"button",class:aba===k?"on":"",onclick:()=>{ aba=k; draw(); }},l)));
+    if(aba==="sig"){
+      corpo.append(aviso(),...CUL_PERFIS.map(g=>el("div",{class:"cul-aj-grp"+(g.r?" mr":"")},
+        el("h4",{},g.g+(g.r?" · conta como multirresistente":" · só informativo")),
+        ...g.itens.map(x=>{ const a=CUL_AJUDA[x]||[x,"",""]; return el("div",{class:"cul-aj-it"},
+          el("div",{class:"cul-aj-sig"},x.split(" – ")[0]),
+          el("div",{},el("b",{},a[0]),a[1]?el("div",{},a[1]):null,a[2]?el("div",{class:"hint",style:"margin:2px 0 0"},"Ex.: ",el("i",{},a[2])):null)); }))));
+    } else {
+      const reg=(ok,t,d)=>el("div",{class:"cul-aj-reg "+(ok?"ok":"no")},el("span",{},ok?"✓":"✗"),el("div",{},el("b",{},t),d?el("div",{},d):null));
+      corpo.append(aviso(),
+        reg(true,"Marque a caixa em vez de escrever no nome do germe.","Germe “Klebsiella pneumoniae” + caixa KPC — e não “Klebsiella KPC” no nome."),
+        reg(true,"Mecanismo e classificação podem ir juntos.","Ex.: KPC + MDR. Um diz o mecanismo; o outro, o grau de resistência."),
+        reg(true,"Resistência a carbapenêmicos sem mecanismo no laudo → “Resistente a carbapenêmicos”.","Quando sair o teste (KPC, NDM, OXA-48), marque também o mecanismo."),
+        reg(true,"VRE é só para Enterococcus.","Outro germe resistente à vancomicina → “Resistente a vancomicina”."),
+        reg(true,"Marque as sensibilidades que importam para o tratamento.","Ex.: KPC sensível a ceftazidima-avibactam ou a polimixina."),
+        reg(false,"Não marque “Pan-sensível” junto com qualquer resistência."),
+        reg(false,"Não use “Outros” para o que já tem caixa.","O texto de “Outros” aparece no passômetro, mas não entra no relatório."),
+        el("h4",{style:"margin:16px 0 6px"},"Exemplos de laudo"),
+        ...[["Klebsiella pneumoniae produtora de KPC, sensível a polimixina e a ceftazidima-avibactam","Klebsiella pneumoniae","KPC · Sensível a polimixina · Sensível a ceftazidima-avibactam (+ MDR/XDR se o laudo classificar)"],
+            ["Staphylococcus aureus resistente à oxacilina","Staphylococcus aureus","MRSA"],
+            ["Escherichia coli produtora de ESBL","Escherichia coli","ESBL"],
+            ["Acinetobacter baumannii resistente a carbapenêmicos, sensível só a polimixina","Acinetobacter baumannii","Resistente a carbapenêmicos · Sensível a polimixina · XDR"]]
+          .map(([l,g,c])=>el("div",{class:"cul-aj-ex"},el("div",{class:"hint",style:"margin:0"},"Laudo: “"+l+"”"),el("div",{},"→ Germe: ",el("b",{},g)),el("div",{},"→ Caixas: ",el("b",{},c)))));
+    }
+    corpo.append(el("p",{class:"hint",style:"margin:14px 0 0"},"Apoio ao preenchimento. Para a escolha do tratamento, siga o antibiograma e o protocolo da CCIH."));
+  }
+  draw(); openModal("Perfis de antibiograma",el("div",{},tabs,corpo));
+}
 function culCaixas(titulo,itens,arr,onch,mr){
   return el("div",{class:"cul-grp"},el("div",{class:"cul-gt"},titulo),el("div",{class:"cul-cks"},...itens.map(x=>{
     const on=arr.includes(x);
@@ -4542,7 +4614,9 @@ function culRowEditor(c,onch,onRemove,onData){
       perf.hidden=false; return;
     }
     perf.hidden=culRes(c)!=="pos"; if(perf.hidden) return;
-    perf.append(el("div",{class:"lbl",style:"margin:0 0 4px"},"Perfil de antibiograma"),
+    perf.append(el("div",{class:"cul-perf-top"},el("span",{class:"lbl",style:"margin:0"},"Perfil de antibiograma"),
+        el("button",{class:"cul-ajuda",type:"button",onclick:culPerfisAjuda},"ⓘ Aprenda sobre os perfis"),
+        el("span",{class:"cul-leg"},el("i",{class:"mr"}),"conta como multirresistente",el("i",{}),"só informativo")),
       ...CUL_PERFIS.map(x=>culCaixas(x.g,x.itens,c.perfil,onch,x.r)),
       outros("Outros","Descreva (situação específica; não entra no relatório)","Outros"));
   }
