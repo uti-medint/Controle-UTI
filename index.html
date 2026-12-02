@@ -2654,7 +2654,7 @@ function netError(e,part){
 }
 
 let cotaAte=0, againForce=false; const ultEnvio={};
-const EVO_INTERVALO=60000, EVO_PAUSA=5000, EVO_ENVIO_MIN=15000;   /* digitando sem parar: 1 envio por minuto; parou de digitar 5 s: envia (no máximo 1 a cada 15 s) */   /* folhas da Evolução: no máximo 1 gravação por minuto por folha (cada gravação é lida por todos os computadores abertos) */
+const EVO_INTERVALO=30000, EVO_PAUSA=5000, EVO_ENVIO_MIN=15000;   /* folhas da Evolução, digitando sem parar: 1 envio a cada 30 s; parou de digitar 5 s: envia (no máximo 1 a cada 15 s). Era 1 minuto por causa da cota do plano gratuito; no plano pago o custo é mínimo */
 async function pushDirty(force){
   if(!NET||Date.now()<cotaAte) return;
   if(pushing){ again=true; if(force) againForce=true; return; }
@@ -2742,7 +2742,7 @@ function applyRemote(ev){
   else if(view==="hub") renderHub();
 }
 /* ============ Proteção contra perda de texto (adendo, evoluções) ============
-   As folhas da Evolução vão ao servidor no máximo 1 vez por minuto. Por isso:
+   As folhas da Evolução vão ao servidor no máximo 1 vez a cada 30 s. Por isso:
    - ao imprimir, ao sair e ao trocar de janela o envio é forçado na hora e o resultado é conferido;
    - o que ainda não chegou ao servidor fica guardado neste navegador e volta no próximo login. */
 function naoEnviadas(){ if(!NET) return []; return partNames().filter(n=>synced[n]!==serialize(n)); }
@@ -2779,7 +2779,7 @@ function evoRascRecupera(){
   if(k){ save(); pushDirty(true); setTimeout(()=>alert(`Foi recuperado o texto de ${k} folha${k>1?"s":""} (adendo/evolução) que tinha ficado só neste computador e não tinha chegado ao servidor. Confira e, se for o caso, imprima de novo.`),800); }
 }
 let evoArqSujo=false, evoArqSeq=0;   /* edição de internação encerrada ainda não gravada no arquivo */
-/* força o envio agora (sem esperar o intervalo de 1 minuto) e diz se tudo chegou ao servidor */
+/* força o envio agora (sem esperar o intervalo de 30 s) e diz se tudo chegou ao servidor */
 async function gravaJa(ms){
   if(!NET) return true;
   const fim=Date.now()+(ms||8000);
