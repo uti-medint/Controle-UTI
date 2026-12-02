@@ -238,6 +238,17 @@ textarea.txt.lines:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 .saved.bad{color:var(--danger);font-weight:600}
 .net-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff6e5;border-bottom:1px solid #f0cf8a;color:#6b4300;padding:8px 20px;font-weight:600}
 .net-banner[hidden]{display:none}
+.net-banner.conf{position:sticky;top:0;z-index:59;background:#fff0e0;border-bottom:3px solid #e07b00;color:#5a2d00;padding:12px 20px;font-weight:500;font-size:15px}
+.net-banner.conf .conf-ico{font-size:24px;line-height:1}
+.net-banner.conf .conf-txt{flex:1;min-width:240px}
+.conf-box{background:#fff0e0;border:2px solid #e07b00;border-radius:10px;padding:12px 14px}
+.conf-campo{border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.conf-rot{font-weight:800;margin-bottom:6px}
+.conf-opc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.conf-op{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line,#ddd);border-radius:8px;padding:8px;cursor:pointer}
+.conf-op:has(input:checked){border-color:var(--accent,#2b6cb0);background:#eef5ff}
+.conf-op .conf-v{display:block;white-space:pre-wrap;max-height:140px;overflow:auto;font-size:13.5px;margin-top:3px;color:#333}
+.ver-bar{position:sticky;top:0;z-index:60;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#e3f0ff;border-bottom:2px solid #5b8fd6;color:#123a6b;padding:8px 20px;font-weight:600}
 #app[hidden],#hub[hidden],#pocusApp[hidden],#examApp[hidden],#culApp[hidden],#parApp[hidden]{display:none!important}
 #hub,#pocusApp,#examApp,#culApp,#parApp{display:flex;flex-direction:column;height:100vh}
 .hub-wrap{flex:1;overflow-y:auto;padding:36px 24px;max-width:980px;width:100%;margin:0 auto}
@@ -709,6 +720,7 @@ html.noite .hub-card,html.noite .hub-sm,html.noite .modal,html.noite .bv-card,ht
         <button class="mais-it" id="bLists" role="menuitem">Gerenciar listas</button>
         <button class="mais-it" id="bBackup" role="menuitem">Backup</button>
         <button class="mais-it" id="bLogo" role="menuitem">Logo</button>
+        <button class="mais-it" id="bLog" role="menuitem" hidden>Registro de eventos</button>
         <button class="mais-it" id="bSair" role="menuitem" hidden>Sair</button>
       </div>
     </div>
@@ -2281,8 +2293,12 @@ function logoModal(){
 function bedHasPatient(b){
   return !!(b.nome||b.problemas.length||b.atb.length||(b.culturas||[]).length||b.imagem.length||b.pend.length||b.condutas.length||(b.interc||[]).length||(b.exm||[]).length||(b.proc||[]).length||(b.prep||[]).length||labEspTxt(b)||((b.disp&&b.disp.outros)||[]).length||DEVS.some(([k])=>devOn(b,k))||pfAny(b));
 }
+/* leitos em que a troca de paciente é legítima (Limpar leito, transferência, backup): a trava deixa passar uma vez */
+const PAC_LIBERA={};
 function movePatient(a,b,swap){
   const ia=a.id, ib=b.id, now=Date.now();
+  PAC_LIBERA[ia]=PAC_LIBERA[ib]=true;
+  try{ logEv("transferencia",Object.assign(pacResumo(ia),{det:"para "+bedLabel(b)+(swap?" (troca de leitos)":"")})); }catch(e){}
   SVCS.forEach(k=>{                               /* dados próprios de cada passômetro */
     const x=SV[k].beds.find(t=>t.id===ia), y=SV[k].beds.find(t=>t.id===ib); if(!x||!y) return;
     const px={}, py={}; SVC_KEYS.forEach(f=>{ px[f]=x[f]; py[f]=y[f]; });
@@ -2296,6 +2312,8 @@ function movePatient(a,b,swap){
   PAC_MOVE.forEach(f=>{ B[f]=pa[f]; A[f]=swap?pb[f]:blankP[f]; });
 }
 function clearBedAll(id){
+  PAC_LIBERA[id]=true;
+  try{ const r=pacResumo(id); if(r.nome||r.pid) logEv("limpar",r); }catch(e){}
   SVCS.forEach(k=>{
     const bd=SV[k].beds.find(x=>x.id===id); if(!bd) return;
     const nb=newBed(id,bd.extra); SVC_KEYS.forEach(f=>{ bd[f]=nb[f]; }); bd.upd=Date.now();
@@ -2393,9 +2411,16 @@ function listsModal(){
   draw(); openModal("Gerenciar listas",body,el("button",{class:"btn",onclick:regModal},"Registro de textos"));
 }
 function restoreArchive(a){
-  const copy=JSON.parse(JSON.stringify(a.beds));
+  /* leito hoje ocupado por outro paciente (outra internação) não é restaurado: só se perderia a ligação com as folhas dele */
+  const outro=b=>{ const q=pacOf(b.id), was=String(b.pid||""); return !!(q.pid&&q.nome&&was!==q.pid); };
+  const pulados=a.beds.filter(outro).map(b=>bedLabel(b));
+  const copy=JSON.parse(JSON.stringify(a.beds.filter(b=>!outro(b))));
+  copy.forEach(b=>{ PAC_LIBERA[b.id]=true; });
+  logEv("restaurar_plantao",{det:"plantão de "+fmtDate(a.data,true)+(pulados.length?" · não restaurados (ocupados por outro paciente): "+pulados.join(", "):"")});
+  if(pulados.length) setTimeout(()=>alert("Não foram restaurados, porque hoje estão ocupados por outro paciente (outra internação):\n\n"+pulados.join(", ")+"\n\nPara mudar esses leitos, use Limpar leito ou Transferir."),300);
   copy.forEach(b=>{ const q=pacOf(b.id); PAC_KEYS.forEach(k=>{ if(k in b) q[k]=b[k]; }); q.disp=Object.assign(defaultDisp(),q.disp||{}); });
-  S.beds=S.beds.map(cur=>{ const o=Object.assign(newBed(cur.id,cur.extra),copy.find(x=>x.id===cur.id)||{}); PAC_KEYS.forEach(k=>{ delete o[k]; }); return fixBed(o); });
+  const fica=new Set(a.beds.filter(outro).map(b=>b.id));
+  S.beds=S.beds.map(cur=>{ if(fica.has(cur.id)) return cur; const o=Object.assign(newBed(cur.id,cur.extra),copy.find(x=>x.id===cur.id)||{}); PAC_KEYS.forEach(k=>{ delete o[k]; }); return fixBed(o); });
   S.data=a.data;
 }
 function archiveCurrent(st,ts){
@@ -2458,6 +2483,7 @@ function importBackup(file){
       if(!med||!Array.isArray(med.beds)||!d.lists) throw new Error("o arquivo não tem a estrutura de um backup do passômetro");
       const n=d.pac?Object.values(d.pac).filter(q=>q&&q.nome).length:med.beds.filter(b=>b&&b.nome).length;
       if(!confirm(`Importar este backup (${n} paciente(s) nos leitos)?\n\nOs dados atuais de TODOS os serviços serão substituídos.`)) return;
+      SV.med.beds.forEach(b=>{ PAC_LIBERA[b.id]=true; }); logEv("importar_backup",{det:n+" paciente(s) no backup"});
       const svc=S.svc, ur=SHARED.ultimoResp;
       const rg=SHARED.reg; buildAll(d); SHARED.ultimoResp=ur; const rg2=SHARED.reg; SHARED.reg=rg; Object.keys(rg2).forEach(id=>regMerge(SHARED.reg[id]||(SHARED.reg[id]={}),rg2[id])); S=SV[svc]; selected="L1"; SEL.med="L1"; SEL.enf="L1";
       if(NET){ Object.keys(pending).forEach(k=>delete pending[k]); renderBanner(); }
@@ -2628,7 +2654,7 @@ function netError(e,part){
 }
 
 let cotaAte=0, againForce=false; const ultEnvio={};
-const EVO_INTERVALO=60000, EVO_PAUSA=5000, EVO_ENVIO_MIN=15000;   /* digitando sem parar: 1 envio por minuto; parou de digitar 5 s: envia (no máximo 1 a cada 15 s) */   /* folhas da Evolução: no máximo 1 gravação por minuto por folha (cada gravação é lida por todos os computadores abertos) */
+const EVO_INTERVALO=30000, EVO_PAUSA=5000, EVO_ENVIO_MIN=15000;   /* folhas da Evolução, digitando sem parar: 1 envio a cada 30 s; parou de digitar 5 s: envia (no máximo 1 a cada 15 s). Era 1 minuto por causa da cota do plano gratuito; no plano pago o custo é mínimo */
 async function pushDirty(force){
   if(!NET||Date.now()<cotaAte) return;
   if(pushing){ again=true; if(force) againForce=true; return; }
@@ -2643,6 +2669,7 @@ async function pushDirty(force){
         if(desde<EVO_ENVIO_MIN||(desde<EVO_INTERVALO&&Date.now()-ultEdicao<EVO_PAUSA)){ pulou=true; continue; } }
       if(n.startsWith("pac:")&&versions[n]===undefined&&isPristine(n)){ synced[n]=js; continue; }   /* leito vazio e nunca gravado */
       if(n==="culmeta"&&versions[n]===undefined&&!SHARED.culmeta.impresso){ synced[n]=js; continue; }
+      if(n.startsWith("pac:")&&!PAC_LIBERA[n.slice(4)]&&pacTrava(n)) continue;   /* trava: não apaga nem troca o paciente de leito ocupado */
       let r;
       try{ r=await FB.put(n,versions[n]||0,getPart(n),netUser,CID); }
       catch(e){ if(/^cul/.test(n)&&e&&e.code==="permission-denied"){ culNegado(); synced[n]=js; continue; }
@@ -2664,6 +2691,7 @@ async function pushDirty(force){
         continue;
       }
       versions[n]=r.v; synced[n]=js; sent=true; ultEnvio[n]=Date.now();
+      if(n.startsWith("pac:")) delete PAC_LIBERA[n.slice(4)];
     }
     for(const n of Object.keys(synced)){           /* histórico apagado localmente */
       if((isImmutable(n)||n.startsWith("cul:")||n.startsWith("par:"))&&!names.includes(n)){
@@ -2674,6 +2702,32 @@ async function pushDirty(force){
     evoRascGuarda();
   } finally { pushing=false; if(again){ const f=againForce; again=false; againForce=false; pushDirty(f); } }
 }
+/* Trava do cadastro do leito: um leito ocupado só muda de paciente por “Limpar leito”, “Transferir” (ou backup).
+   - outro pid (outra internação) sem essas ações: volta ao que está no servidor e fica registrado;
+   - nome apagado: não é enviado enquanto estiver em branco (as folhas continuam ligadas ao paciente). */
+const travaAviso={};
+function pacTrava(n){
+  let base; try{ base=JSON.parse(synced[n]); }catch(e){ return false; }
+  if(!ehObj(base)) return false;
+  const id=n.slice(4), mine=getPart(n); if(!ehObj(mine)) return false;
+  if(base.pid&&mine.pid!==base.pid){
+    logEv("trava_pid",{leito:id,pid:base.pid,nome:base.nome||"",det:"tentou trocar para pid "+(mine.pid||"(vazio)")+" / nome “"+(mine.nome||"")+"”; mantido o paciente do servidor"});
+    Object.keys(mine).forEach(k=>{ if(!(k in base)) delete mine[k]; });
+    Object.keys(base).forEach(k=>{ mine[k]=JSON.parse(JSON.stringify(base[k])); });
+    if(mine.disp) mine.disp=Object.assign(defaultDisp(),mine.disp); mine.pf=fixPf(mine.pf);
+    synced[n]=serialize(n);
+    toast("⚠ O paciente do "+leitoNome(id)+" não pode ser trocado assim. Para tirar o paciente use “Limpar leito”; para mudar de leito, “Transferir”.");
+    needRender=true; return true;
+  }
+  if(base.nome&&!String(mine.nome||"").trim()){
+    if(!travaAviso[id]||Date.now()-travaAviso[id]>120000){ travaAviso[id]=Date.now();
+      logEv("trava_nome",{leito:id,pid:base.pid||"",nome:base.nome});
+      toast("⚠ O nome do paciente do "+leitoNome(id)+" está em branco e não foi salvo. Digite o nome; para tirar o paciente do leito use “Limpar leito”."); }
+    return true;
+  }
+  return false;
+}
+function leitoNome(id){ const b=SV.med.beds.find(x=>x.id===id); return b?bedLabel(b):id; }
 function applyRemote(ev){
   versions[ev.part]=ev.v; applyPart(ev.part,ev.value); synced[ev.part]=serialize(ev.part); delete pending[ev.part];
   renderBanner();
@@ -2688,7 +2742,7 @@ function applyRemote(ev){
   else if(view==="hub") renderHub();
 }
 /* ============ Proteção contra perda de texto (adendo, evoluções) ============
-   As folhas da Evolução vão ao servidor no máximo 1 vez por minuto. Por isso:
+   As folhas da Evolução vão ao servidor no máximo 1 vez a cada 30 s. Por isso:
    - ao imprimir, ao sair e ao trocar de janela o envio é forçado na hora e o resultado é conferido;
    - o que ainda não chegou ao servidor fica guardado neste navegador e volta no próximo login. */
 function naoEnviadas(){ if(!NET) return []; return partNames().filter(n=>synced[n]!==serialize(n)); }
@@ -2715,14 +2769,17 @@ function evoRascRecupera(){
       if(JSON.stringify(out)!==JSON.stringify(srv)){ EVO_DOCS[n]=out; k++; }
       return;
     }
-    if(r.b) return;                       /* já tinha sido gravada e saiu do servidor (internação levada ao arquivo ou apagada) */
-    const pid=String(mine.pid||"");       /* folha nova que nunca chegou ao servidor: volta se o paciente ainda está no leito */
-    if(pid&&SV.med.beds.some(b=>bedHasPatient(b)&&pacOf(b.id).pid===pid)){ EVO_DOCS[n]=mine; k++; }
+    /* não está no servidor: nunca é descartada. Volta para o sistema; se o paciente não estiver mais no leito,
+       aparece em “Saídas recentes” como saída não confirmada (e pode ser juntada ao paciente certo). */
+    if(r.b&&r.b===JSON.stringify(mine)) return;   /* nada além do que já tinha sido gravado (e saiu do servidor de propósito) */
+    EVO_DOCS[n]=mine; k++;
+    const pid=String(mine.pid||""), b=SV.med.beds.find(x=>pid&&pacOf(x.id).pid===pid);
+    logEv("rascunho_recuperado",Object.assign(b?pacResumo(b.id):{pid,leito:mine.leito||""},{det:n+(b?"":" · paciente não está em leito")}));
   });
   if(k){ save(); pushDirty(true); setTimeout(()=>alert(`Foi recuperado o texto de ${k} folha${k>1?"s":""} (adendo/evolução) que tinha ficado só neste computador e não tinha chegado ao servidor. Confira e, se for o caso, imprima de novo.`),800); }
 }
 let evoArqSujo=false, evoArqSeq=0;   /* edição de internação encerrada ainda não gravada no arquivo */
-/* força o envio agora (sem esperar o intervalo de 1 minuto) e diz se tudo chegou ao servidor */
+/* força o envio agora (sem esperar o intervalo de 30 s) e diz se tudo chegou ao servidor */
 async function gravaJa(ms){
   if(!NET) return true;
   const fim=Date.now()+(ms||8000);
@@ -2749,6 +2806,86 @@ async function sairSalvando(){
   const ok=await gravaJa(8000);
   if(!ok&&!confirm("⚠ Há texto (adendo, evolução ou passômetro) que AINDA NÃO FOI SALVO no sistema"+(netDown?" (sem conexão)":"")+".\n\nSe sair agora, ele fica guardado só neste computador até o próximo login aqui.\n\nSair mesmo assim?")) return;
   FB.signOut().then(()=>location.reload());
+}
+/* ============ Registro de eventos (quem fez o quê, em qual computador, quando) ============
+   Grava na coleção "arquivo" (tipo "log"), fora dos dados que todo computador carrega. Guardado por 180 dias.
+   Se a gravação falhar (sem internet), fica numa fila neste navegador e é enviada depois. */
+const LOG_FILA_KEY="passometro_log_fila", LOG_DIAS=180;
+function logFila(){ try{ return JSON.parse(localStorage.getItem(LOG_FILA_KEY)||"[]"); }catch(e){ return []; } }
+function logFilaSet(a){ try{ if(a.length) localStorage.setItem(LOG_FILA_KEY,JSON.stringify(a.slice(-500))); else localStorage.removeItem(LOG_FILA_KEY); }catch(e){} }
+function pacResumo(id){ try{ const p=pacOf(id); return {leito:id,pid:p.pid||"",nome:p.nome||""}; }catch(e){ return {leito:id}; } }
+function logEv(ev,det){
+  const r=Object.assign({tipo:"log",ts:Date.now(),ev,quem:(typeof EVO!=="undefined"&&EVO.eu)||netUser||"",login:netUser||"",pc:RID,cid:CID},det||{});
+  r.id="log_"+r.ts+"_"+Math.random().toString(36).slice(2,7);
+  console.info("[evento]",ev,det||"");
+  const f=logFila(); f.push(r); logFilaSet(f); logEnvia();
+}
+let logEnviando=false;
+async function logEnvia(){
+  if(logEnviando||!NET||!window.FB||!FB.arqSet) return;
+  logEnviando=true;
+  try{
+    let f=logFila();
+    while(f.length){ const r=f[0]; try{ await FB.arqSet(r.id,r); }catch(e){ if(e&&e.code==="permission-denied"){ console.warn("Registro de eventos sem permissão",e); f.shift(); logFilaSet(f); continue; } break; }
+      f=logFila(); f=f.filter(x=>x.id!==r.id); logFilaSet(f); }
+  } finally { logEnviando=false; }
+}
+const LOG_NOMES={admissao:"Admissão",admissao_recusada:"Admissão recusada (leito já ocupado)",limpar:"Limpar leito (saída)",transferencia:"Transferência de leito",
+  pid_alinhado:"Mesmo leito cadastrado em 2 computadores: cadastro unificado",trava_pid:"Trava: tentativa de trocar o paciente de um leito ocupado (bloqueada)",
+  trava_nome:"Trava: nome do paciente apagado (não enviado)",saida_nao_confirmada:"Paciente sumiu do leito sem “Limpar leito”",saida_confirmada:"Saída confirmada pelo médico",
+  arquivado:"Internação levada ao arquivo",desarquivado:"Internação voltou do arquivo (paciente no leito)",juntado:"Registros duplicados juntados",
+  rascunho_recuperado:"Texto não salvo recuperado deste computador",folha_apagada:"Folha apagada",descartado:"Registro descartado",
+  restaurar_plantao:"Plantão restaurado",importar_backup:"Backup importado",conflito_resolvido:"Conflito entre computadores resolvido",versao_nova:"Sistema atualizado (versão nova)"};
+async function logModal(){
+  const body=el("div",{},el("p",{class:"hint"},"Carregando…")); openModal("Registro de eventos",body);
+  let L=[]; try{ L=await FB.arqTipo("log"); }catch(e){ body.innerHTML=""; body.append(el("p",{class:"ev-warn"},"Não foi possível carregar agora.")); return; }
+  const lim=Date.now()-LOG_DIAS*86400000;
+  L.filter(x=>x.ts<lim).forEach(x=>{ FB.arqDel(x.id).catch(()=>{}); });
+  L=L.filter(x=>x.ts>=lim).sort((a,b)=>b.ts-a.ts);
+  let q="";
+  const lista=el("div"), busca=el("input",{class:"txt",placeholder:"Filtrar por nome, leito, evento ou usuário…",oninput:e=>{ q=norm(e.target.value); draw(); }});
+  const alerta=x=>/^(trava|saida_nao|admissao_recusada|pid_alinhado)/.test(x.ev);
+  function draw(){
+    lista.innerHTML="";
+    const F=L.filter(x=>!q||norm([LOG_NOMES[x.ev]||x.ev,x.nome,x.leito,x.quem,x.login,x.det].join(" ")).includes(q)).slice(0,400);
+    if(!F.length){ lista.append(el("p",{class:"hint"},"Nenhum evento.")); return; }
+    F.forEach(x=>lista.append(el("div",{class:"list-item",style:"padding:6px 0;"+(alerta(x)?"background:#fff1ef":"")},
+      el("div",{style:"width:120px;flex:none;font-variant-numeric:tabular-nums"},new Date(x.ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})),
+      el("div",{style:"flex:1"},el("b",{},(alerta(x)?"⚠ ":"")+(LOG_NOMES[x.ev]||x.ev)),
+        el("div",{class:"hint",style:"margin:0"},[x.leito?String(x.leito).replace(/^L/,"Leito ").replace(/^E/,"Extra "):"",x.nome,x.det,"por "+(x.quem||"?")+(x.login&&x.login!==x.quem?" ("+x.login+")":""),"computador "+String(x.pc||"").slice(-4)].filter(Boolean).join(" · "))))));
+  }
+  body.innerHTML=""; body.append(el("p",{class:"hint"},`Últimos ${LOG_DIAS} dias. Linhas em vermelho: situações que o sistema bloqueou ou que precisam de conferência.`),busca,el("div",{style:"height:8px"}),lista); draw();
+}
+
+/* ============ Versão nova do sistema ============
+   A cada 2 minutos confere se o site foi atualizado. Havendo versão nova: grava o que estiver pendente e recarrega
+   sozinho quando ninguém estiver digitando (1 minuto parado, sem janela aberta). Até lá, mostra uma faixa com o botão. */
+let verBase=null, verNova=false, verUltMexida=Date.now();
+["pointerdown","keydown","input"].forEach(t=>document.addEventListener(t,()=>{ verUltMexida=Date.now(); },true));
+function verHash(t){ let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0; return h; }
+async function verConfere(){
+  if(!/^https?:$/.test(location.protocol)) return;
+  let t; try{ const r=await fetch(location.pathname,{cache:"no-store"}); if(!r.ok) return; t=await r.text(); }catch(e){ return; }
+  const h=verHash(t);
+  if(verBase===null){ verBase=h; return; }
+  if(h!==verBase&&!verNova){ verNova=true; verFaixa(); }
+}
+function verFaixa(){
+  let f=document.getElementById("verBar");
+  if(!f){ f=el("div",{id:"verBar",class:"ver-bar"},el("span",{},"🔄 Há uma versão nova do sistema. Ela entra sozinha quando ninguém estiver digitando, ou clique:"),
+      el("button",{class:"btn small primary",type:"button",onclick:()=>verAtualiza(true)},"Atualizar agora"));
+    document.body.prepend(f); }
+}
+async function verAtualiza(manual){
+  const ok=await gravaJa(10000);
+  if(!ok){ if(manual) alert("Ainda há alterações que não chegaram ao servidor. Aguarde aparecer “Sincronizado” e tente de novo."); return; }
+  try{ sessionStorage.setItem("passometro_atualizou","1"); }catch(e){}
+  location.reload();
+}
+function verTick(){
+  if(!verNova) return;
+  const parado=Date.now()-verUltMexida>60000, janela=!!document.querySelector(".overlay"), conflito=Object.keys(pending).some(k=>pending[k]&&pending[k].conflict);
+  if(parado&&!janela&&!conflito&&!editingNow()&&!naoEnviadas().length&&!evoArqSujo&&!pushing) verAtualiza(false);
 }
 function onRemote(ev){
   if(ev.value==null) return;
@@ -2799,12 +2936,42 @@ function mesclaAuto(ev){
   const n=ev.part; if(!MESCLA_PARTES.test(n)||!ehObj(ev.value)) return false;
   const mine=getPart(n); if(!ehObj(mine)) return false;
   let base; try{ base=JSON.parse(synced[n]); }catch(e){ return false; }
+  if(n.startsWith("pac:")) pacPidAlinha(base,mine,ev.value);
   const conf=[]; mescla3(base,mine,ev.value,false,conf,"");
   if(conf.length) return false;
   mescla3(base,mine,ev.value,true,[],"");
   versions[n]=ev.v; synced[n]=JSON.stringify(ev.value); delete pending[n]; renderBanner();
   needRender=true; if(view==="med"||view==="enf") renderNav();
   save(); return true;
+}
+/* Dois computadores registraram ao mesmo tempo o mesmo leito vago (ex.: médico admite pela Evolução e a enfermagem
+   digita o nome no passômetro): cada um criou o seu identificador da internação (pid). Vale o que chegou primeiro ao
+   servidor; as folhas, POCUS e pareceres feitos aqui com o outro pid passam para ele. Antes, quem clicava
+   “Manter a minha versão” trocava o pid do leito: o adendo ficava sem paciente, virava “alta” e o paciente aparecia duas vezes. */
+function pacPidAlinha(base,mine,theirs){
+  const pb=(ehObj(base)&&base.pid)||"", pm=mine.pid||"", pt=(theirs&&theirs.pid)||"";
+  if(!pt||!pm||pm===pt||pm===pb||pt===pb) return false;      /* só um lado mudou: a junção normal resolve */
+  pidTroca(pm,pt); mine.pid=pt;
+  logEv("pid_alinhado",{nome:theirs.nome||mine.nome||"",pid:pt,det:"pid "+pm+" → "+pt+" · nome aqui: “"+(mine.nome||"")+"”, no outro: “"+(theirs.nome||"")+"”"});
+  return true;
+}
+function pidTroca(de,para){
+  if(!de||!para||de===para) return;
+  const pre="evo:"+de+":";
+  Object.keys(EVO_DOCS).forEach(k=>{
+    if(!k.startsWith(pre)) return;
+    const nk="evo:"+para+":"+k.slice(pre.length), d=EVO_DOCS[k];
+    if(EVO_DOCS[nk]&&!k.endsWith(":id")){ console.warn("pidTroca: folha já existe nos dois",k,nk); return; }   /* fica onde está (aparece nas saídas e pode ser juntada) */
+    if(!EVO_DOCS[nk]&&d&&typeof d==="object"&&!k.endsWith(":id")){ d.pid=para; EVO_DOCS[nk]=d; }
+    delete EVO_DOCS[k]; delete pending[k];
+    if(versions[k]!==undefined&&window.FB) FB.remove(k).catch(e=>console.warn("pidTroca: remover",k,e));
+    delete synced[k]; delete versions[k];
+    if(EVO.evoKey===k) EVO.evoKey=nk;
+  });
+  SHARED.pocus.forEach(r=>{ if(r&&r.pid===de) r.pid=para; });
+  SHARED.par.forEach(r=>{ if(r&&r.pid===de) r.pid=para; });
+  if(EVO.ausente) delete EVO.ausente[de];
+  needRender=true; save();
 }
 function onChange(c){
   if(c.type==="removed"&&c.part.startsWith("evo:")){   /* internação levada para o arquivo por outro computador */
@@ -2834,14 +3001,113 @@ function flushPending(){
     applyRemote(p.ev);
   });
 }
+/* ---- aviso de conflito (substitui a antiga faixa amarela com “Manter a minha versão”) ----
+   Só aparece quando duas pessoas mudaram o MESMO campo. Nada é perdido: uma janela mostra, campo a campo, o que está
+   neste computador e o que veio do outro, e a pessoa escolhe (ou junta os dois textos). Leito vago ocupado pelos dois
+   ao mesmo tempo tem uma pergunta própria: é a mesma paciente? */
+function conflitos(){ return Object.keys(pending).filter(k=>pending[k]&&pending[k].conflict); }
 function renderBanner(){
-  const bn=$("#netBanner"), keys=Object.keys(pending).filter(k=>pending[k]&&pending[k].conflict);   /* sem conflito: entra sozinho ao sair do campo */
+  const bn=$("#netBanner"), keys=conflitos();
   if(!keys.length){ bn.hidden=true; bn.innerHTML=""; return; }
-  const k=keys[0], p=pending[k]; bn.hidden=false; bn.innerHTML="";
-  bn.append(el("span",{},`⚠ ${p.ev.by||"Outro usuário"} atualizou: ${labelOf(k)}.${p.conflict?" Suas alterações nesse item ainda não foram salvas.":""}`),
-    el("button",{class:"btn small",type:"button",onclick:()=>applyRemote(p.ev)},"Carregar a versão atual"));
-  if(p.conflict) bn.append(el("button",{class:"btn small",type:"button",onclick:()=>{ versions[k]=p.ev.v; delete pending[k]; renderBanner(); save(); }},"Manter a minha versão"));
+  const k=keys[0], p=pending[k], oc=confOcupacao(k,p.ev);
+  bn.hidden=false; bn.innerHTML=""; bn.classList.add("conf");
+  bn.append(el("span",{class:"conf-ico"},"⚠"),
+    el("span",{class:"conf-txt"},el("b",{},oc?`${leitoNome(k.slice(4))}: ocupado ao mesmo tempo por dois computadores`:`Você e ${p.ev.by||"outra pessoa"} alteraram ao mesmo tempo: ${labelOf(k)}`),
+      el("span",{},(oc?` — ${p.ev.by||"outro computador"} cadastrou ${oc.deles}; aqui foi digitado ${oc.meu}. É a mesma paciente?`:" — nada foi perdido. Escolha o que fica em cada campo.")+(keys.length>1?` (${keys.length-1} outro${keys.length>2?"s":""} item${keys.length>2?"s":""} depois deste)`:""))),
+    el("button",{class:"btn primary",type:"button",onclick:()=>confAbrir(k)},"Resolver agora"));
 }
+function confOcupacao(k,ev){
+  if(!k.startsWith("pac:")||!ev||!ehObj(ev.value)) return null;
+  let base; try{ base=JSON.parse(synced[k]); }catch(e){ return null; }
+  const mine=getPart(k);
+  if(base&&base.nome||!ev.value.nome||!mine||!mine.nome) return null;
+  return {deles:ev.value.nome,meu:mine.nome};
+}
+const CONF_ROT={nome:"Nome",idade:"Idade",admissao:"Data de admissão",plano:"Convênio",problemas:"Lista de problemas",disp:"Dispositivos",dd:"Datas dos dispositivos",pf:"Pendências fixas",
+  local:"Localização (leito extra)",junto:"Junto ao leito",ativo:"Leito extra em uso",ret:"Dispositivos retirados",
+  "evc.nasc":"Data de nascimento","evc.nint":"Nº de internação","evc.pront":"Prontuário","evc.sexo":"Sexo","evc.peso":"Peso","evc.altura":"Altura","evc.alergias":"Alergias","evc.reanim":"Status de reanimação",
+  hda:"HDA",queixa:"Queixa principal",meds:"Medicações de uso contínuo",familiares:"Antecedentes familiares",hppOutros:"HPP — outros",procedencia:"Procedência",dataHora:"Data e hora da admissão",
+  "conduta.livre":"Conduta (texto livre)",diarista:"Diarista",atb:"Antibióticos",culturas:"Culturas",imagem:"Exames de imagem",pend:"Pendências",condutas:"Condutas",interc:"Intercorrências",exm:"Exames",resp:"Responsável"};
+function confRot(cam){ return CONF_ROT[cam]||CONF_ROT[cam.split(".").pop()]||cam.split(".").map(x=>x.replace(/([a-z])([A-Z])/g,"$1 $2")).join(" › "); }
+function confVal(v){
+  if(v===undefined||v===null||v==="") return "(em branco)";
+  if(v===true) return "Sim"; if(v===false) return "Não";
+  if(typeof v==="string") return /^\d{4}-\d{2}-\d{2}$/.test(v)?fmtDate(v,true):/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)?fmtDate(v.slice(0,10),true)+" "+v.slice(11):v;
+  if(Array.isArray(v)) return v.length?v.map(x=>typeof x==="object"&&x?(x.nome||x.proc||x.texto||JSON.stringify(x)):String(x)).join(", "):"(vazio)";
+  if(typeof v==="object"){ const t=JSON.stringify(v); return t.length>300?t.slice(0,300)+"…":t; }
+  return String(v);
+}
+function caminho(o,c){ return c.split(".").reduce((x,k)=>x==null?undefined:x[k],o); }
+function caminhoSet(o,c,v){ const ks=c.split("."), last=ks.pop(); let x=o; ks.forEach(k=>{ if(!ehObj(x[k])) x[k]={}; x=x[k]; }); if(v===undefined) delete x[last]; else x[last]=JSON.parse(JSON.stringify(v)); }
+function confFechar(k,ev,acao){
+  versions[k]=ev.v; synced[k]=JSON.stringify(ev.value); delete pending[k];
+  logEv("conflito_resolvido",{det:labelOf(k)+" · "+acao+" · com "+(ev.by||"outro computador")});
+  renderBanner(); needRender=true; save(); pushDirty(true);
+  if(!editingNow()){ needRender=false; rerenderActive(); }
+}
+function confAbrir(k){
+  const p=pending[k]; if(!p||!p.conflict) return;
+  const ev=p.ev, mine=getPart(k); let base=null; try{ base=JSON.parse(synced[k]); }catch(e){}
+  const quem=ev.by||"outro computador";
+  const atual=()=>pending[k]&&pending[k].ev===ev;
+  let fecha;
+  const velha=()=>{ alert("Enquanto esta janela estava aberta, houve outra alteração neste item. A janela vai abrir de novo com a versão mais nova."); fecha(); setTimeout(()=>confAbrir(k),100); };
+  /* sem base para comparar (ou não é objeto): só dá para escolher a versão inteira */
+  if(!ehObj(mine)||!ehObj(ev.value)||!ehObj(base)){
+    const body=el("div",{},el("p",{},`Você e ${quem} alteraram ${labelOf(k)} ao mesmo tempo, e não é possível separar campo a campo.`),
+      el("p",{class:"hint"},"Escolha qual versão fica. A outra será descartada."));
+    fecha=openModal("Duas alterações ao mesmo tempo",body,[
+      el("button",{class:"btn",type:"button",onclick:()=>{ if(!atual()) return velha(); fecha(); confFechar(k,ev,"ficou a deste computador"); }},"Ficar com a deste computador"),
+      el("button",{class:"btn primary",type:"button",onclick:()=>{ if(!atual()) return velha(); fecha(); applyRemote(ev); logEv("conflito_resolvido",{det:labelOf(k)+" · ficou a de "+quem}); }},"Ficar com a de "+quem)]);
+    return;
+  }
+  if(k.startsWith("pac:")) pacPidAlinha(base,mine,ev.value);
+  const conf=[]; mescla3(base,mine,ev.value,false,conf,"");
+  const C=conf.filter(c=>c!=="pid");
+  const oc=confOcupacao(k,ev);
+  if(!C.length){ mescla3(base,mine,ev.value,true,[],""); confFechar(k,ev,"juntado sem diferenças"); toast("Alterações juntadas"); return; }
+  if(oc){
+    const body=el("div",{},
+      el("div",{class:"conf-box"},el("p",{style:"margin:0 0 6px;font-size:16px"},el("b",{},leitoNome(k.slice(4))+" foi ocupado agora há pouco por "+quem+" com:")),el("p",{style:"margin:0;font-size:20px;font-weight:800"},oc.deles)),
+      el("p",{style:"margin:12px 0 4px"},"Neste computador foi digitado: ",el("b",{},oc.meu)),
+      el("p",{class:"hint"},"Os dois cadastraram o mesmo leito vago ao mesmo tempo. O adendo e as folhas do outro computador ficam ligados ao cadastro dele."));
+    fecha=openModal("Leito ocupado por outro computador",body,[
+      el("button",{class:"btn",type:"button",onclick:()=>{ if(!atual()) return velha();
+        if(!confirm("Descartar o que foi digitado neste leito ("+oc.meu+")?\n\nCadastre essa paciente em outro leito vago.")) return;
+        fecha(); applyRemote(ev); logEv("conflito_resolvido",{leito:k.slice(4),nome:oc.deles,det:"leito ocupado: era outra paciente; descartado “"+oc.meu+"” deste computador"});
+        alert("O que foi digitado neste leito foi descartado. Cadastre "+oc.meu+" em outro leito vago."); }},"É outra paciente"),
+      el("button",{class:"btn primary",type:"button",onclick:()=>{ if(!atual()) return velha();
+        mescla3(base,mine,ev.value,true,[],""); C.forEach(c=>caminhoSet(mine,c,caminho(ev.value,c)));
+        fecha(); confFechar(k,ev,"leito ocupado: mesma paciente; ficou o cadastro de "+quem+", completado com o daqui"); toast("Cadastro unificado"); }},"É a mesma paciente: usar o cadastro de "+quem)]);
+    return;
+  }
+  /* campo a campo */
+  const esc={}, txt=c=>{ const a=caminho(mine,c), b=caminho(ev.value,c); return typeof a==="string"&&typeof b==="string"&&(a.length>40||b.length>40||/\n/.test(a+b)); };   /* juntar só faz sentido em texto longo */
+  const ok=el("button",{class:"btn primary",type:"button",disabled:""},"Salvar as escolhas");
+  const falta=el("span",{class:"hint",style:"margin:0 8px 0 0"});
+  const conta=()=>{ const n=C.filter(c=>!esc[c]).length; ok.disabled=n>0; falta.textContent=n?`Falta escolher ${n} campo${n>1?"s":""}`:""; };
+  const linhas=C.map(c=>{
+    const opc=[["meu","Neste computador (você)",confVal(caminho(mine,c))],["deles","No outro computador ("+quem+")",confVal(caminho(ev.value,c))]];
+    if(txt(c)) opc.push(["ambos","Juntar os dois textos",""]);
+    const nm="cf_"+Math.random().toString(36).slice(2);
+    return el("div",{class:"conf-campo"},el("div",{class:"conf-rot"},confRot(c)),
+      el("div",{class:"conf-opc"},opc.map(([v,l,t])=>el("label",{class:"conf-op"},
+        el("input",{type:"radio",name:nm,onchange:()=>{ esc[c]=v; conta(); }}),el("span",{},el("b",{},l),t?el("span",{class:"conf-v"},t):null)))));
+  });
+  const body=el("div",{},
+    el("p",{style:"margin:0 0 6px"},`Você e ${quem} alteraram ao mesmo tempo ${labelOf(k)}.`),
+    el("p",{class:"hint",style:"margin:0 0 12px"},"O que só um dos dois mudou já foi juntado. Abaixo estão apenas os campos que os DOIS mudaram: escolha o que fica em cada um."),
+    ...linhas);
+  ok.onclick=()=>{ if(!atual()) return velha();
+    mescla3(base,mine,ev.value,true,[],"");
+    C.forEach(c=>{ const v=esc[c]; if(v==="deles") caminhoSet(mine,c,caminho(ev.value,c)); else if(v==="ambos") caminhoSet(mine,c,String(caminho(mine,c))+"\n"+String(caminho(ev.value,c))); });
+    fecha(); confFechar(k,ev,C.map(c=>confRot(c)+": "+({meu:"deste computador",deles:"de "+quem,ambos:"os dois"})[esc[c]]).join("; ")); toast("Escolhas salvas"); };
+  conta(); fecha=openModal("Duas alterações no mesmo campo",body,[falta,ok]);
+}
+/* leito ocupado ao mesmo tempo: a pergunta abre sozinha (sem atrapalhar quem está digitando) */
+const confAuto={};
+setInterval(()=>{ conflitos().forEach(k=>{ const p=pending[k]; if(confAuto[k]===p.ev.v||document.querySelector(".overlay")||editingNow()) return;
+  if(confOcupacao(k,p.ev)){ confAuto[k]=p.ev.v; confAbrir(k); } }); },2000);
 
 /* ---- login ---- */
 const USER_DOMAIN="uti.local";   /* usuários sem e-mail viram usuario@uti.local dentro do Firebase */
@@ -2920,7 +3186,9 @@ async function netStart(){
     },err=>{ if(first){ first=false; reject(err); } else netError(err); });
   });
   ensurePlanos(); regPromoteAll(); limparHistoricos(); setInterval(limparHistoricos,60000); autoPlantao(); setInterval(autoPlantao,30000);
-  setInterval(()=>{ tickN++; if(netDown||tickN%2===0) pushDirty(); flushPending(); if(needRender&&!editingNow()){ needRender=false; rerenderActive(); } },3000);
+  setInterval(()=>{ tickN++; if(netDown||tickN%2===0) pushDirty(); flushPending(); if(needRender&&!editingNow()){ needRender=false; rerenderActive(); } if(tickN%10===0){ logEnvia(); verTick(); } },3000);
+  verConfere(); setInterval(verConfere,120000);
+  try{ if(sessionStorage.getItem("passometro_atualizou")){ sessionStorage.removeItem("passometro_atualizou"); logEv("versao_nova"); toast("Sistema atualizado para a versão nova"); } }catch(e){}
   window.addEventListener("online",()=>{ cotaAte=0; setNet(true); pushDirty(); });
   window.addEventListener("offline",()=>setNet(false));
   window.addEventListener("beforeunload",e=>{
@@ -5266,20 +5534,53 @@ function evoAdmitir(id0){
     el("div",{style:"display:grid;grid-template-columns:1fr 1fr;gap:10px"},el("div",{},el("label",{class:"lbl ev-req"},"Admissão na UTI (data e hora)"),dt),el("div",{},el("label",{class:"lbl"},"Convênio"),pl)),err,
     el("div",{style:"display:flex;justify-content:flex-end;gap:8px;margin-top:12px"},
       el("button",{class:"btn",type:"button",onclick:()=>fecha()},"Cancelar"),
-      el("button",{class:"btn primary",type:"button",onclick:()=>{
+      el("button",{class:"btn primary",type:"button",onclick:async ev=>{
+        const bt=ev.currentTarget;
         const id=id0||(sLeito&&sLeito.value); if(!id){ err.textContent="Escolha o leito."; return; }
         const b=SV.med.beds.find(x=>x.id===id);
         const nm=nome.value.trim().toUpperCase(); if(!nm){ err.textContent="Informe o nome."; return; }
         const dtv=(dIso||"")+"T"+(dHora||""); if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(dtv)){ err.textContent="Informe a data e a hora da admissão."; return; }
-        if(b.nome){ err.textContent="Este leito foi ocupado por outro computador agora há pouco."; return; }
-        const p=pacOf(id); p.nome=nm; p.admissao=dtv.slice(0,10); if(plano.trim()) p.plano=plano.trim(); if(String(id).startsWith("E")) p.ativo=true;
-        ensurePid(id); const d=evoAdmDoc(id,true); d.dataHora=dtv; if(esc) d.readmDe=esc.pid; evoDocSave(d);
+        if(b.nome){ err.textContent="Este leito foi ocupado agora há pouco: "+b.nome+". Escolha outro leito."; return; }
+        /* reserva o leito no servidor ANTES de abrir o adendo: se outro computador ocupou o leito, avisa em vez de criar um segundo cadastro */
+        const campos={nome:nm,admissao:dtv.slice(0,10)}; if(plano.trim()) campos.plano=plano.trim(); if(String(id).startsWith("E")) campos.ativo=true;
+        bt.disabled=true; err.style.color="var(--muted)"; err.textContent="Reservando o leito no servidor…";
+        const r=await pacReservaLeito(id,campos);
+        bt.disabled=false; err.style.color="";
+        if(!r.ok){ err.textContent=r.msg; if(r.ocupado) logEv("admissao_recusada",{leito:id,nome:nm,det:"já ocupado por "+(r.por||"outro computador")+" com "+r.ocupado}); return; }
+        err.textContent="";
+        const d=evoAdmDoc(id,true); d.dataHora=dtv; if(esc) d.readmDe=esc.pid; evoDocSave(d);
+        logEv("admissao",Object.assign(pacResumo(id),{det:"pela Evolução"+(esc?" · reinternação":"")}));
         fecha(); EVO.sel=id; EVO.tab="adm"; renderEvo(); toast("Paciente admitido no "+bedLabel(b));
+        gravaJa(8000);
         if(esc){ const x=esc; setTimeout(()=>evoReadmJanela(id,x),300); }
       }},"Admitir e abrir o adendo")));
   const fecha=openModal(b0?"Admitir paciente — "+bedLabel(b0):"Admitir paciente",body); setTimeout(()=>(sLeito||nome).focus(),50);
 }
 
+/* Ocupa um leito vago direto no servidor (transação com a versão): só um computador consegue.
+   Se outro já ocupou, devolve quem e com qual paciente. Sem internet: grava só aqui (como antes) e avisa. */
+async function pacReservaLeito(id,campos){
+  const n="pac:"+id;
+  if(!NET||!window.FB){ const p=pacOf(id); Object.assign(p,campos); ensurePid(id); return {ok:true}; }
+  for(let t=0;t<4;t++){
+    const cur=pacOf(id);
+    if(cur.nome) return {ok:false,ocupado:cur.nome,msg:"Este leito acabou de ser ocupado com "+cur.nome+". Escolha outro leito."};
+    const novo=JSON.parse(JSON.stringify(cur)); Object.assign(novo,campos); if(!novo.pid) novo.pid=uid();
+    let r;
+    try{ r=await FB.put(n,versions[n]||0,novo,netUser,CID); }
+    catch(e){ console.warn("Reserva do leito:",e); return {ok:false,msg:"Sem conexão com o servidor: o leito não foi reservado. Confira a internet e tente de novo."}; }
+    if(r&&r.conflict){
+      const c=r.current;
+      if(c&&c.value){ applyRemote({part:n,v:c.v,value:c.value,by:c.by});
+        if(c.value.nome) return {ok:false,ocupado:c.value.nome,por:c.by,msg:`Este leito acabou de ser ocupado${c.by?" por "+c.by:""} com ${c.value.nome}. Se for a mesma paciente, cancele e abra o leito na lista; se não, escolha outro leito.`}; }
+      continue;
+    }
+    const p=pacOf(id); Object.keys(novo).forEach(k=>{ p[k]=novo[k]; });
+    versions[n]=r.v; synced[n]=serialize(n); delete pending[n]; renderBanner();
+    return {ok:true};
+  }
+  return {ok:false,msg:"O leito está sendo alterado por outro computador neste momento. Tente de novo em alguns segundos."};
+}
 /* convênio (o mesmo do passômetro): escolher na lista ou digitar um novo */
 function evoPlanoCampo(id){
   return picker({key:"plano",single:true,placeholder:"Escolher ou digitar o convênio",get:()=>pacOf(id).plano||"",set:v=>{ pacOf(id).plano=v||""; save(); }});
@@ -7058,15 +7359,68 @@ function evoIdSync(){
     if(cur.alta){ delete cur.alta; mud=true; }                     /* estava marcado como saída, mas o paciente está no leito */
     if(mud) evoDocSave(cur);
   });
+  /* Saída detectada sozinha (fora do “Limpar leito”) só quando o paciente sumiu de verdade: o pid não está em nenhum
+     leito deste computador, nem na última versão do servidor, nem numa alteração de outro computador ainda não aplicada,
+     e continua assim por EVO_AUSENTE_MIN. Assim um leito em conflito, ou que ainda não chegou, não vira “alta”. */
+  const vistos=evoPidsVistos(), agora=Date.now(), aus=EVO.ausente||(EVO.ausente={});
+  Object.keys(aus).forEach(pid=>{ if(vistos.has(pid)) delete aus[pid]; });
   evoPidsLocais().forEach(pid=>{
     if(presentes.has(pid)) return;
     const k=evoIdKey(pid); let d=EVO_DOCS[k];
+    if(!(d&&d.alta)){
+      if(vistos.has(pid)) return;
+      if(!aus[pid]){ aus[pid]=agora; return; }
+      if(agora-aus[pid]<EVO_AUSENTE_MIN) return;
+    }
     if(!d){                                                       /* folhas antigas, de antes do retrato existir */
       const adm=EVO_DOCS["evo:"+pid+":adm"];
       d=EVO_DOCS[k]={tipo:"id",pid,semId:true,leito:adm&&adm.leito||"",pac:{pid,nome:EVO_SEM_ID,problemas:[],disp:{},dd:{},evc:{}},bed:{atb:[],culturas:[],imagem:[],labesp:{on:false,exames:[]}},criado:Date.now(),upd:Date.now()};
     }
-    if(!d.alta){ d.alta={detectada:Date.now(),por:EVO.eu,data:todayISO(),hora:"",motivo:"",outro:""}; evoDocSave(d); return; }
+    if(!d.alta){                                                 /* sumiu sem “Limpar leito”: NÃO é alta; fica para o médico conferir */
+      d.alta={detectada:Date.now(),por:EVO.eu,data:todayISO(),hora:"",motivo:"",outro:"",naoConfirmada:true}; evoDocSave(d);
+      logEv("saida_nao_confirmada",{pid,nome:(d.pac&&d.pac.nome)||"",leito:d.leito||""}); return; }
+    if(vistos.has(pid)) return;                                  /* ainda aparece em algum leito: não leva ao arquivo */
+    if(!evoSaidaConfirmada(d.alta)) return;                      /* só vai ao arquivo saída feita pelo Limpar leito ou confirmada */
     if(Date.now()-(d.alta.detectada||0)>EVO_ARQ_ESPERA) evoArquivar(pid);
+  });
+  evoDesarquivaPresentes(presentes);
+}
+const EVO_AUSENTE_MIN=5*60000;
+/* saída de verdade: registrada no Limpar leito, ou conferida por um médico (que completou o motivo) */
+function evoSaidaConfirmada(a){ return !!(a&&(a.viaLimpar||a.confirmada||(!a.naoConfirmada&&evoMotivoTxt(a)))); }
+/* pids que aparecem em algum leito: neste computador, na última versão do servidor ou numa alteração ainda pendente */
+function evoPidsVistos(){
+  const s=new Set(), add=v=>{ if(v&&v.pid) s.add(String(v.pid)); };
+  SV.med.beds.forEach(b=>{
+    const n="pac:"+b.id; add(pacOf(b.id));
+    if(synced[n]){ try{ add(JSON.parse(synced[n])); }catch(e){} }
+    if(pending[n]&&pending[n].ev) add(pending[n].ev.value);
+  });
+  return s;
+}
+/* paciente no leito cuja internação foi levada ao arquivo por engano (saída detectada errada): as folhas voltam */
+EVO.desarq={};
+function evoDesarquivaPresentes(presentes){
+  if(!evoArqOk()) return;
+  presentes.forEach(pid=>{
+    if(EVO.desarq[pid]||EVO.arquivando[pid]) return;
+    const ix=(EVO.idx||[]).find(x=>x.pid===pid); if(!ix) return;
+    EVO.desarq[pid]=true;
+    (async()=>{
+      try{
+        const int=await evoIntCarrega(pid,true); if(!int||!int.arquivada) return;
+        let k=0;
+        Object.keys(int.docs||{}).forEach(n=>{ if(!EVO_DOCS[n]&&int.docs[n]){ EVO_DOCS[n]=int.docs[n]; k++; } });
+        save(); const ok=await gravaJa(15000); if(!ok) return;      /* só apaga do arquivo depois que as folhas voltaram ao servidor */
+        for(let i=0;i<(ix.n||1);i++){ try{ await FB.arqDel("int_"+pid+"_"+i); }catch(e){} }
+        await FB.arqDel("idx_"+pid);
+        EVO.idx=(EVO.idx||[]).filter(x=>x.pid!==pid); delete EVO.arqCache[pid];
+        if(k) toast("Folhas de um paciente internado voltaram do arquivo ("+k+")");
+        logEv("desarquivado",{pid,nome:ix.nome||"",leito:ix.leito||"",det:k+" folha(s)"});
+        if(view==="evo") renderEvo();
+      }catch(e){ console.warn("Desarquivar:",e); }
+      finally{ delete EVO.desarq[pid]; }
+    })();
   });
 }
 /* ---- arquivo (coleção "arquivo"): índice pequeno para a busca + a internação em pedaços ---- */
@@ -7085,7 +7439,7 @@ function evoIntResumo(docs){
 function evoIdxDe(int){
   const p=int.id.pac||{}, c=p.evc||{}, a=int.id.alta||{};
   return {tipo:"idx",pid:int.pid,nome:p.nome||"",nn:norm(p.nome||""),nasc:c.nasc||"",nint:c.nint||"",pront:c.pront||"",sexo:c.sexo||"",leito:int.id.leito||"",admissao:p.admissao||"",
-    alta:{data:a.data||"",motivo:a.motivo||"",outro:a.outro||""},rel:!!int.docs[evoRelKey(int.pid)],resumo:evoIntResumo(int.docs),ts:Date.now(),by:EVO.eu};
+    alta:{data:a.data||"",motivo:a.motivo||"",outro:a.outro||"",...(a.viaLimpar?{viaLimpar:true}:{}),...(a.confirmada?{confirmada:true}:{}),...(a.naoConfirmada?{naoConfirmada:true}:{})},rel:!!int.docs[evoRelKey(int.pid)],resumo:evoIntResumo(int.docs),ts:Date.now(),by:EVO.eu};
 }
 async function evoArqGrava(int,nAntigo){
   const s=JSON.stringify({id:int.id,docs:int.docs}), n=Math.max(1,Math.ceil(s.length/EVO_ARQ_PEDACO));
@@ -7105,6 +7459,7 @@ async function evoArquivar(pid){
     const ks=[evoIdKey(pid),...Object.keys(int.docs)];
     for(const k of ks){ try{ await FB.remove(k); }catch(e){} delete EVO_DOCS[k]; delete synced[k]; delete versions[k]; }
     EVO.arqCache[pid]={pid,id:int.id,docs:int.docs,arquivada:true,n:(EVO.idx.find(x=>x.pid===pid)||{}).n||1};
+    logEv("arquivado",{pid,nome:(int.id.pac&&int.id.pac.nome)||"",leito:int.id.leito||"",det:evoIntResumo(int.docs)});
     if(view==="evo") renderEvo();
   }catch(e){ console.warn("Arquivo da internação:",e); }
   finally{ delete EVO.arquivando[pid]; }
@@ -7123,8 +7478,8 @@ async function evoIdxCarrega(){
     if(view==="evo"){ if(EVO.mode==="arq") renderEvo(); else evoNavRefresh(); }
   }catch(e){ console.warn("Índice do arquivo:",e); }
 }
-async function evoIntCarrega(pid){
-  const loc=evoIntLocal(pid); if(loc) return loc;
+async function evoIntCarrega(pid,soArquivo){
+  const loc=soArquivo?null:evoIntLocal(pid); if(loc) return loc;
   if(EVO.arqCache[pid]) return EVO.arqCache[pid];
   const ix=(EVO.idx||[]).find(x=>x.pid===pid); if(!ix) return null;
   let s=""; for(let i=0;i<(ix.n||1);i++){ const d=await FB.arqGet("int_"+pid+"_"+i); if(!d) throw new Error("pedaço do arquivo ausente"); s+=d.s; }
@@ -7157,6 +7512,7 @@ async function evoDescartar(x){
     if(ix&&evoArqOk()){ for(let i=0;i<(ix.n||1);i++){ try{ await FB.arqDel("int_"+x.pid+"_"+i); }catch(e){} } await FB.arqDel("idx_"+x.pid); }
     EVO.idx=(EVO.idx||[]).filter(y=>y.pid!==x.pid); delete EVO.arqCache[x.pid];
     if(EVO.arq===x.pid) EVO.arq=null;
+    logEv("descartado",{pid:x.pid,nome:x.nome,leito:x.leito||"",det:x.resumo||""});
     toast("Registro descartado"); renderEvo();
   }catch(e){ toast("Não foi possível descartar agora."); }
 }
@@ -7179,6 +7535,7 @@ async function evoFolhaApagar(pid,k,tipo){
   if(EVO.evoKey===k) EVO.evoKey="";
   if(EVO.destrava===k) EVO.destrava="";
   if(EVO.arqEd&&EVO.arqEd.pid===pid){ EVO.arqEd=null; EVO.arqTab="tl"; }
+  logEv("folha_apagada",{pid,det:k});
   toast(tipo==="adm"?"Adendo apagado":"Evolução apagada"); evoTopo(); renderEvo();
 }
 function evoMotivoTxt(a){ return a&&a.motivo?(a.motivo==="Outro"&&a.outro?a.outro:a.motivo):""; }
@@ -7397,11 +7754,13 @@ function evoArqEditor(){
   const p=int.id.pac||{}, c=p.evc||{}, a=int.id.alta||{}, tab=EVO.arqTab||"saida";
   if(EVO.arqVolta) wrap.append(el("button",{class:"btn small",type:"button",style:"margin-bottom:10px",onclick:()=>{ EVO.arq=null; EVO.arqVolta=false; EVO.mode="arq"; evoTopo(); renderEvo(); }},"← Prontuários anteriores"));
   const salvar=re=>{ evoIntSalva(int); if(!re) renderEvo(); };
-  wrap.append(el("div",{class:"bed-title"},el("h2",{},p.nome||"Paciente"),el("span",{class:"ev-tag o"},"INTERNAÇÃO ENCERRADA"),
+  const naoConf=!int.arquivada&&!evoSaidaConfirmada(a);
+  wrap.append(el("div",{class:"bed-title"},el("h2",{},p.nome||"Paciente"),naoConf?el("span",{class:"ev-tag o",style:"background:#d9534f;color:#fff;border-color:#d9534f"},"SAÍDA NÃO CONFIRMADA"):el("span",{class:"ev-tag o"},"INTERNAÇÃO ENCERRADA"),
       p.nome===EVO_SEM_ID?el("button",{class:"btn small",type:"button",style:"margin-left:auto;color:var(--danger)",onclick:()=>evoDescartar(Object.assign(evoIdxDe(int),{nome:EVO_SEM_ID}))},"Descartar registro de teste"):null),
     el("p",{class:"hint",style:"margin:-4px 0 10px"},[c.nasc?"Nascimento "+fmtDate(c.nasc,true):"",c.nint?"Nº internação "+c.nint:"",p.admissao?"UTI de "+fmtDate(p.admissao,true)+" a "+(a.data?fmtDate(a.data,true):"—"):"",int.id.leito?"último leito "+String(int.id.leito).replace(/^L/,"").replace(/^E/,"Extra "):"",int.arquivada?"no arquivo":"saída recente"].filter(Boolean).join(" · ")),
     el("div",{class:"ev-tabs"},...[["saida","Dados da saída"],["tl","Linha do tempo"],["rel","Relatório de alta"]].map(([k,l])=>el("button",{class:tab===k?"on":"",type:"button",onclick:()=>{ EVO.arqTab=k; evoTopo(); renderEvo(); }},l))));
   if(tab==="saida"){
+    if(!evoSaidaConfirmada(a)&&!int.arquivada) wrap.append(evoSaidaConferir(int));
     const mot=el("select",{class:"txt"},el("option",{value:""},"Escolha o motivo…"),...EVO_MOTIVOS.map(m=>{ const o=el("option",{value:m},m); if(a.motivo===m) o.selected=true; return o; }));
     mot.onchange=()=>{ a.motivo=mot.value; a.por=EVO.eu; salvar(); };
     const outro=el("input",{class:"txt",value:a.outro||"",placeholder:"Descreva"}); outro.addEventListener("input",()=>{ a.outro=outro.value; salvar(true); });
@@ -7412,7 +7771,7 @@ function evoArqEditor(){
         el("div",{},el("label",{class:"lbl ev-req"},"Data"),evoDataInput(a.data,v=>{ a.data=v; salvar(true); },{max:todayISO()})),
         el("div",{},el("label",{class:"lbl"},"Hora"),evoHoraInput(a.hora||"",v=>{ a.hora=v; salvar(true); })),
         el("div",{},el("label",{class:"lbl ev-req"},"Motivo"),mot,a.motivo==="Outro"?el("div",{style:"margin-top:6px"},outro):null)),
-      el("p",{class:"hint",style:"margin:10px 0 0"},!a.detectada?"":a.viaLimpar?`Informada no “Limpar leito” por ${evoQuem(a.por)} em ${new Date(a.detectada).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}`+(a.confirmadoCom?` · saída confirmada pela enfermagem com ${a.confirmadoCom}`:"")+".":`Saída registrada automaticamente em ${new Date(a.detectada).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}, quando o leito foi encontrado limpo. Confira a data.`)));
+      el("p",{class:"hint",style:"margin:10px 0 0"},!a.detectada?"":a.viaLimpar?`Informada no “Limpar leito” por ${evoQuem(a.por)} em ${new Date(a.detectada).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}`+(a.confirmadoCom?` · saída confirmada pela enfermagem com ${a.confirmadoCom}`:"")+".":naoConf?"Data provisória: o dia em que o paciente deixou de aparecer no leito.":`Saída registrada automaticamente em ${new Date(a.detectada).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}, quando o leito foi encontrado limpo. Confira a data.`)));
     if(p.nome!==EVO_SEM_ID){   /* nº de internação e prontuário: podem ser corrigidos depois da alta */
       const ce=()=>{ p.evc=(p.evc&&typeof p.evc==="object")?p.evc:{}; return p.evc; };
       const pr=el("input",{class:"txt",value:c.pront||"",inputmode:"numeric",autocomplete:"off",placeholder:"nº do prontuário"});
@@ -7434,6 +7793,31 @@ function evoArqEditor(){
   }
   return wrap;
 }
+/* saída não confirmada: o paciente sumiu do leito sem “Limpar leito”. Não é alta: o médico confere e decide. */
+function evoDupCandidatos(int){
+  const p=int.id.pac||{}, nn=norm(p.nome||"");
+  return SV.med.beds.filter(b=>b.nome&&pacOf(b.id).pid&&pacOf(b.id).pid!==int.pid&&(b.id===int.id.leito||(p.nome!==EVO_SEM_ID&&nn&&norm(b.nome)===nn)));
+}
+function evoSaidaConferir(int){
+  const a=int.id.alta||{}, C=evoDupCandidatos(int), quando=a.detectada?new Date(a.detectada).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+  const err=el("p",{class:"ev-warn",style:"margin:8px 0 0"});
+  return el("div",{class:"card",style:"border:2px solid #d9534f;background:#fff1ef"},
+    el("h3",{style:"color:#a12622;margin-top:0"},"⚠ Saída NÃO confirmada — isto ainda não é uma alta"),
+    el("p",{style:"margin:0 0 8px"},`O paciente deixou de aparecer no ${int.id.leito?bedLabel(SV.med.beds.find(b=>b.id===int.id.leito)||{id:int.id.leito}):"leito"}${quando?" em "+quando:""} sem que alguém usasse “Limpar leito”. `+
+      "Isso pode acontecer quando dois computadores cadastram o mesmo paciente. Nada foi levado ao arquivo."),
+    C.length?el("div",{style:"margin:8px 0"},el("b",{},"O paciente continua internado? "),"Junte com o cadastro atual:",
+      el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"},C.map(b=>el("button",{class:"btn primary",type:"button",onclick:()=>evoJuntarDup(b.id,evoIdxDe(int))},`Juntar com ${bedLabel(b)} · ${b.nome}`)))):
+      el("p",{class:"hint",style:"margin:6px 0"},"Nenhum leito com o mesmo paciente no momento."),
+    el("div",{style:"margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"},
+      el("b",{},"O paciente saiu mesmo da UTI? "),
+      el("button",{class:"btn",type:"button",onclick:()=>{
+        if(!evoMotivoTxt(a)){ err.textContent="Escolha abaixo o motivo da saída e clique de novo."; return; }
+        if(!confirm("Confirmar que o paciente saiu da UTI ("+evoMotivoTxt(a)+")?\n\nA internação será encerrada e, em 6 horas, levada ao arquivo.")) return;
+        a.confirmada=true; a.confirmadaPor=EVO.eu; a.confirmadaEm=Date.now(); a.por=EVO.eu; delete a.naoConfirmada;
+        logEv("saida_confirmada",{pid:int.pid,nome:(int.id.pac&&int.id.pac.nome)||"",leito:int.id.leito||"",det:evoMotivoTxt(a)});
+        evoIntSalva(int); renderEvo(); }},"Confirmar a saída")),
+    err);
+}
 /* readmissão: mesma pessoa (nome + nascimento) que já passou pela UTI */
 function evoReadmissoes(nome,nasc,pidAtual){
   const nn=norm(String(nome||"")).trim(); if(nn.length<5) return [];
@@ -7449,18 +7833,28 @@ function evoBuscaAlta(x,q){
   if(dig.length>=4&&x.nasc){ const [y,m,d]=x.nasc.split("-"); if((d+m+y).startsWith(dig)||(d+m+y.slice(2))===dig) return true; }
   return false;
 }
+/* tela inicial: aviso vermelho quando há paciente que sumiu do leito sem “Limpar leito” */
+function evoAlertaNaoConf(){
+  const L=evoAltasTodas().filter(x=>x.local&&!evoSaidaConfirmada(x.alta)); if(!L.length) return null;
+  return el("div",{class:"card",style:"max-width:1000px;margin:0 auto 14px;border:2px solid #d9534f;background:#fff1ef"},
+    el("h3",{style:"margin:0 0 6px;color:#a12622"},`⚠ ${L.length} paciente${L.length>1?"s":""} saiu${L.length>1?"ram":""} do leito sem “Limpar leito”`),
+    el("p",{style:"margin:0 0 8px"},"Isso não é alta. Pode ser um registro duplicado (o mesmo paciente cadastrado duas vezes). Confira cada um: juntar com o paciente do leito ou confirmar a saída."),
+    el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},L.slice(0,6).map(x=>el("button",{class:"btn primary",type:"button",onclick:()=>{ EVO.sel=null; EVO.arq=x.pid; EVO.arqTab="saida"; evoTopo(); renderEvo(); }},
+      `Conferir: ${x.nome}${x.leito?" ("+String(x.leito).replace(/^L/,"leito ").replace(/^E/,"extra ")+")":""}`))));
+}
 /* tela inicial: saídas dos últimos 7 dias e as que ainda estão sem motivo */
 function evoSaidasPainel(){
   const lim=new Date(Date.now()-7*86400000).toISOString().slice(0,10);
   const L=evoAltasTodas().filter(x=>!evoMotivoTxt(x.alta)||(x.alta&&x.alta.data>=lim)); if(!L.length) return null;
-  const pend=L.filter(x=>!evoMotivoTxt(x.alta)&&x.nome!==EVO_SEM_ID).length;
+  L.sort((x,y)=>(evoSaidaConfirmada(x.alta)?1:0)-(evoSaidaConfirmada(y.alta)?1:0));
+  const pend=L.filter(x=>!evoMotivoTxt(x.alta)&&x.nome!==EVO_SEM_ID).length, nconf=L.filter(x=>!evoSaidaConfirmada(x.alta)&&x.local).length;
   return el("div",{class:"card",style:"max-width:1000px;margin:0 auto 14px"},
-    el("div",{style:"display:flex;gap:10px;align-items:baseline;margin-bottom:8px"},el("h3",{style:"margin:0;flex:1"},"Saídas recentes da UTI"),pend?el("span",{class:"ev-st falta"},pend+" sem motivo"):null),
+    el("div",{style:"display:flex;gap:10px;align-items:baseline;margin-bottom:8px"},el("h3",{style:"margin:0;flex:1"},"Saídas recentes da UTI"),nconf?el("span",{class:"ev-st falta",style:"background:#d9534f;color:#fff"},"⚠ "+nconf+" não confirmada"+(nconf>1?"s":"")):null,pend?el("span",{class:"ev-st falta"},pend+" sem motivo"):null),
     el("p",{class:"hint",style:"margin:0 0 8px"},"Registradas quando o leito é limpo no passômetro. Complete o motivo e faça o relatório de alta; tudo fica guardado por 1 ano e aparece na busca."),
     ...L.slice(0,12).map(x=>el("div",{class:"ev-tl-it",style:"grid-template-columns:90px minmax(0,1fr) auto"},
       el("div",{class:"h"},x.alta&&x.alta.data?fmtDate(x.alta.data,true):"—"),
-      el("div",{class:"c"},el("b",{},x.nome),el("div",{class:"s"},x.nome===EVO_SEM_ID?["folhas antigas, de antes do arquivo",x.resumo,x.leito?"leito "+String(x.leito).replace(/^L/,"").replace(/^E/,"extra "):""].filter(Boolean).join(" · "):[evoMotivoTxt(x.alta)||"motivo pendente",x.rel?"relatório iniciado":"sem relatório",x.leito?"leito "+String(x.leito).replace(/^L/,"").replace(/^E/,"extra "):""].join(" · "))),
-      el("div",{class:"a"},x.nome===EVO_SEM_ID?el("button",{class:"btn small",type:"button",style:"color:var(--danger)",onclick:()=>evoDescartar(x)},"Descartar"):null,el("button",{class:"btn small"+(evoMotivoTxt(x.alta)?"":" primary"),type:"button",onclick:()=>{ EVO.sel=null; EVO.arq=x.pid; EVO.arqTab=x.nome===EVO_SEM_ID?"tl":evoMotivoTxt(x.alta)?"rel":"saida"; evoTopo(); renderEvo(); }},x.nome===EVO_SEM_ID?"Ver":evoMotivoTxt(x.alta)?"Abrir":"Completar")))));
+      el("div",{class:"c"},el("b",{},x.nome),!evoSaidaConfirmada(x.alta)&&x.local?el("div",{class:"s",style:"color:#a12622;font-weight:700"},"⚠ Saiu do leito sem “Limpar leito” — conferir (pode ser registro duplicado)"):null,el("div",{class:"s"},x.nome===EVO_SEM_ID?["folhas antigas, de antes do arquivo",x.resumo,x.leito?"leito "+String(x.leito).replace(/^L/,"").replace(/^E/,"extra "):""].filter(Boolean).join(" · "):[evoMotivoTxt(x.alta)||"motivo pendente",x.rel?"relatório iniciado":"sem relatório",x.leito?"leito "+String(x.leito).replace(/^L/,"").replace(/^E/,"extra "):""].join(" · "))),
+      el("div",{class:"a"},x.nome===EVO_SEM_ID?el("button",{class:"btn small",type:"button",style:"color:var(--danger)",onclick:()=>evoDescartar(x)},"Descartar"):null,el("button",{class:"btn small"+(evoMotivoTxt(x.alta)&&evoSaidaConfirmada(x.alta)?"":" primary"),type:"button",onclick:()=>{ const nc=!evoSaidaConfirmada(x.alta)&&x.local; EVO.sel=null; EVO.arq=x.pid; EVO.arqTab=nc?"saida":x.nome===EVO_SEM_ID?"tl":evoMotivoTxt(x.alta)?"rel":"saida"; evoTopo(); renderEvo(); }},!evoSaidaConfirmada(x.alta)&&x.local?"Conferir":x.nome===EVO_SEM_ID?"Ver":evoMotivoTxt(x.alta)?"Abrir":"Completar")))));
 }
 /* reinternação: o paciente do leito tem o mesmo nome (e, se houver, o mesmo nascimento) de alguém que já teve alta da UTI
    (internações do último ano: ainda nos dados do dia ou no arquivo). Usado nos passômetros (etiqueta) e no adendo. */
@@ -7529,6 +7923,7 @@ function evoReadmVerAdendo(int){
 /* quadro de reinternação no topo do adendo */
 function evoReadmQuadro(id){
   const p=pacOf(id), c=evoC(id); if(!p.nome) return null;
+  const dup=evoDupQuadro(id); if(dup) return dup;
   const L=evoReadmissoes(p.nome,c.nasc,p.pid); if(!L.length) return null;
   const d=evoAdmDoc(id,false), x=(d&&d.readmDe&&L.find(y=>y.pid===d.readmDe))||L[0], feito=d&&d.readmCopiado===x.pid;
   return el("div",{class:"ev-sign",style:"background:#fff6d6;border-color:#e6c25a;margin-bottom:12px"},
@@ -7543,6 +7938,7 @@ function evoReadmQuadro(id){
 /* aviso de readmissão no cadastro */
 function evoReadmAviso(id){
   const p=pacOf(id), c=evoC(id); if(!p.nome) return null;
+  const dup=evoDupQuadro(id); if(dup) return dup;
   const L=evoReadmissoes(p.nome,c.nasc,p.pid); if(!L.length) return null;
   const x=L[0];
   return el("div",{class:"ev-sign",style:"background:#fff6d6;border-color:#e6c25a;margin-bottom:12px"},
@@ -7551,6 +7947,65 @@ function evoReadmAviso(id){
       el("button",{class:"btn small",type:"button",onclick:()=>{ EVO.sel=null; EVO.arq=x.pid; EVO.arqTab="tl"; EVO.arqEd=null; evoTopo(); renderEvo(); }},"Ver internação anterior"),
       el("button",{class:"btn small",type:"button",onclick:()=>evoReadmJanela(id,x)},"Puxar dados anteriores")),
     el("div",{class:"hint",style:"margin:6px 0 0"},"Nada é trazido automaticamente. HDA, exame físico, CID e conduta não são copiados."));
+}
+/* ---- registro duplicado: a mesma internação partida em duas (uma “alta” que não houve + o paciente no leito) ----
+   Sinal: mesmo leito ou mesmo nome, e a “saída” do outro registro é do dia da admissão atual ou depois (numa readmissão verdadeira a
+   alta é anterior). Nada é feito sozinho: o médico confere e clica em “Juntar”. */
+function evoDiaAntes(iso,n){ const d=new Date(iso+"T12:00:00"); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); }
+function evoDuplicados(id){
+  const p=pacOf(id), c=evoC(id); if(!p.nome||!p.pid) return [];
+  const adm=p.admissao||todayISO();
+  const nn=norm(p.nome), ant=evoDiaAntes(adm,1);
+  return evoAltasTodas().filter(x=>x.pid!==p.pid&&x.alta&&!x.alta.viaLimpar&&x.alta.data&&x.alta.data>=adm&&(!x.admissao||x.admissao>=ant)
+    &&(x.leito===id||(x.nome!==EVO_SEM_ID&&(x.nn||norm(x.nome||""))===nn))&&(!c.nasc||!x.nasc||x.nasc===c.nasc));
+}
+function evoDupQuadro(id){
+  const L=evoDuplicados(id); if(!L.length) return null;
+  const x=L[0];
+  return el("div",{class:"ev-sign",style:"background:#ffe3e0;border-color:#d9534f;margin-bottom:12px"},
+    el("b",{},"⚠ Possível registro duplicado: "),`há uma “saída” de ${evoAltaRot(x)} (${x.resumo||"sem folhas"}), registrada depois desta admissão. `+
+      "Se for a mesma internação (o paciente não saiu da UTI), junte os dois registros: o adendo, as evoluções e as intercorrências passam para este leito.",
+    el("div",{style:"margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"},
+      el("button",{class:"btn small primary",type:"button",onclick:()=>evoJuntarDup(id,x)},"Juntar com este paciente"),
+      el("button",{class:"btn small",type:"button",onclick:()=>{ EVO.sel=null; EVO.arq=x.pid; EVO.arqTab="tl"; EVO.arqEd=null; evoTopo(); renderEvo(); }},"Ver o outro registro")),
+    el("div",{class:"hint",style:"margin:6px 0 0"},"Se for outra internação (o paciente teve alta e voltou), não junte."));
+}
+async function evoJuntarDup(id,x){
+  const p=pacOf(id), para=p.pid, de=x.pid; if(!para||!de||para===de) return;
+  if(!confirm(`Juntar o registro “${evoAltaRot(x)}” com o paciente do ${bedLabel(SV.med.beds.find(b=>b.id===id))}?\n\nAs folhas (adendo, evoluções, intercorrências, relatório) passam para esta internação e a “saída” some. Use só se for a mesma internação.`)) return;
+  let int=null; try{ int=await evoIntCarrega(de); }catch(e){ int=null; }
+  if(!int){ alert("Não foi possível abrir o outro registro agora. Verifique a internet e tente de novo."); return; }
+  const pre="evo:"+de+":", ficou=[]; let k=0;
+  Object.keys(int.docs||{}).forEach(n=>{
+    const d=int.docs[n]; if(!d||!n.startsWith(pre)) return;
+    const nk="evo:"+para+":"+n.slice(pre.length), atual=EVO_DOCS[nk];
+    /* já existe a mesma folha aqui: fica a que foi impressa ou, se nenhuma, a com mais texto */
+    if(atual&&(atual.impresso&&!d.impresso||(!!atual.impresso===!!d.impresso&&JSON.stringify(atual).length>=JSON.stringify(d).length))){ ficou.push(n); return; }
+    const nd=JSON.parse(JSON.stringify(d)); nd.pid=para; nd.leito=id; nd.upd=Date.now(); EVO_DOCS[nk]=nd; k++;
+  });
+  /* cadastro da Evolução (nascimento, nº de internação, prontuário…): completa só o que está em branco */
+  const ip=(int.id&&int.id.pac)||{}, adm=int.docs["evo:"+de+":adm"];
+  if(!p.admissao) p.admissao=ip.admissao||(adm&&String(adm.dataHora||"").slice(0,10))||"";
+  ["idade","plano"].forEach(f=>{ if(!String(p[f]||"").trim()&&ip[f]) p[f]=ip[f]; });
+  if(!(p.problemas||[]).length&&Array.isArray(ip.problemas)&&ip.problemas.length) p.problemas=ip.problemas.slice();
+  const ce=ip.evc||{}, c=evoC(id); let mc=false;
+  Object.keys(ce).forEach(f=>{ if(ce[f]&&!String(c[f]==null?"":c[f]).trim()){ c[f]=ce[f]; mc=true; } });
+  if(mc){ c.upd=Date.now(); c.by=EVO.eu; }
+  SHARED.pocus.forEach(r=>{ if(r&&r.pid===de) r.pid=para; });
+  SHARED.par.forEach(r=>{ if(r&&r.pid===de) r.pid=para; });
+  save(); const ok=await gravaJa(15000);
+  if(!ok){ alert("As folhas foram juntadas neste computador, mas ainda não chegaram ao servidor. O outro registro só será apagado depois. Tente de novo quando aparecer “Sincronizado”."); renderEvo(); return; }
+  try{
+    if(ficou.length){                       /* folha que não foi trocada: o outro registro fica, só com ela (nada se perde) */
+      if(!int.arquivada) for(const n of Object.keys(EVO_DOCS).filter(n=>n.startsWith(pre)&&!ficou.includes(n)&&!n.endsWith(":id"))){ await FB.remove(n); delete EVO_DOCS[n]; delete synced[n]; delete versions[n]; delete pending[n]; }
+    }
+    else if(int.arquivada){ for(let i=0;i<(int.n||1);i++){ try{ await FB.arqDel("int_"+de+"_"+i); }catch(e){} } await FB.arqDel("idx_"+de); EVO.idx=(EVO.idx||[]).filter(y=>y.pid!==de); delete EVO.arqCache[de]; }
+    else for(const n of Object.keys(EVO_DOCS).filter(n=>n.startsWith(pre))){ await FB.remove(n); delete EVO_DOCS[n]; delete synced[n]; delete versions[n]; delete pending[n]; }
+  }catch(e){ console.warn("Juntar registro:",e); alert("As folhas foram juntadas, mas o outro registro não pôde ser apagado agora. Ele pode ser descartado depois."); }
+  if(EVO.arq===de&&!ficou.length) EVO.arq=null;
+  logEv("juntado",Object.assign(pacResumo(id),{det:"registro "+de+" → "+para+" · "+k+" folha(s)"+(ficou.length?" · "+ficou.length+" ficou(aram) no outro":"")}));
+  toast(`Registros juntados: ${k} folha${k===1?"":"s"} passaram para este paciente`+(ficou.length?`. ${ficou.length} folha${ficou.length>1?"s":""} já existia${ficou.length>1?"m":""} aqui (a mais completa ficou) e a outra continua no registro de saída, para conferência`:""));
+  renderEvo();
 }
 /* "Limpar leito" do passômetro: motivo da saída, aviso de gravidade, relatório de alta e confirmação da enfermagem com o médico */
 const EVO_ENGANO="Registro feito por engano (não houve saída)";
@@ -7837,6 +8292,7 @@ function evoEditor(){
     const vagos=evoVagos();
     const mais='<svg viewBox="0 0 24 24" style="width:32px;height:32px;stroke:var(--accent);fill:none;stroke-width:2.2;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>';
     return el("div",{},
+      evoAlertaNaoConf(),
       el("div",{class:"ev-admitir"},
         el("div",{class:"ic",html:mais}),
         el("h2",{},"Admitir paciente"),
@@ -7844,6 +8300,7 @@ function evoEditor(){
         vagos.length?el("div",{class:"ev-adm-grid"},vagos.map(b=>el("button",{type:"button",onclick:()=>evoAdmitir(b.id)},bedLabel(b),el("small",{},b.extra?"extra · vago":"vago")))):null),
       SV.med.beds.some(b=>b.nome)?evoPainel():null,
       evoSaidasPainel(),
+      NET?el("div",{style:"max-width:1000px;margin:0 auto 14px;text-align:right"},el("button",{class:"btn small",type:"button",onclick:logModal},"Registro de eventos")):null,
       el("div",{class:"ev-empty",style:"padding-top:6px"},
         el("p",{},"Para o cadastro, o adendo ou a evolução de um paciente, escolha-o na lista ao lado ou no painel."),
         el("p",{class:"hint"},"Pacientes que já tiveram alta: use a busca acima da lista (ficam guardados por 1 ano)."),
@@ -7991,7 +8448,7 @@ async function init(){
   $("#hUnit").addEventListener("input",e=>{S.unit=e.target.value;save();});
   $("#hData").addEventListener("input",e=>{ if(e.target.value){S.data=e.target.value; save(); renderEditor();} });
   $("#bLists").onclick=listsModal; $("#bHist").onclick=histModal; $("#bBackup").onclick=backupModal; $("#bLogo").onclick=logoModal;
-  $("#bNovo").onclick=novoPlantao; $("#bPrint").onclick=printModal;
+  $("#bNovo").onclick=novoPlantao; $("#bPrint").onclick=printModal; if(NET){ $("#bLog").hidden=false; $("#bLog").onclick=logModal; }
   { const pop=$("#maisPop"), bt=$("#bMais"), fecha=()=>{ pop.hidden=true; bt.setAttribute("aria-expanded","false"); };
     bt.onclick=e=>{ e.stopPropagation(); pop.hidden=!pop.hidden; bt.setAttribute("aria-expanded",String(!pop.hidden)); };
     pop.addEventListener("click",fecha);
