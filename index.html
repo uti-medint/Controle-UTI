@@ -3869,6 +3869,11 @@ function xDiagOf(d){
   return base.concat((d.diagExtra||[]).filter(x=>!base.includes(x)));
 }
 function xGuia(d){ return d.guia&&d.guia!=="auto"?d.guia:guiaDoPlano(d.plano); }
+/* pacote "Admissão (tudo)": inclui também o ECG na solicitação livre (e tira ao desmarcar o pacote) */
+const X_ECG="ECG";
+function xAdmEcg(on){ const i=xd.livre.findIndex(x=>norm(x.nome)===norm(X_ECG));
+  if(on&&i<0){ xd.livre.push(imgItem(X_ECG,"livre")); toast("ECG incluído na solicitação livre"); }
+  else if(!on&&i>=0&&!xd.livre[i].anest&&!xd.livre[i].rel) xd.livre.splice(i,1); }
 function imgItem(nome,kind){ return {id:uid(),nome,kind,anest:false,motivos:[],outro:"",rel:false}; }
 function precisaRel(i){ return i.kind==="tc"||i.kind==="rm"||!!i.rel||(!!i.anest&&i.kind==="livre"); }
 function exLinha(i){ return i.nome+(i.anest?" com suporte anestésico":""); }
@@ -4097,7 +4102,7 @@ function xLab(main){
   const pk=el("div",{class:"pack"},el("h4",{},"Pacotes rápidos"),
     xTog("Rotina",all(X_ROT),()=>{ setMany(X_ROT,!all(X_ROT)); renderExames(); }),
     xTog("Culturas",all(X_CULT),()=>{ setMany(X_CULT,!all(X_CULT)); renderExames(); }),
-    xTog("Admissão (tudo)",all(X_ROT)&&all(X_CULT)&&all(X_ADM)&&L.gaso,()=>{ const on=!(all(X_ROT)&&all(X_CULT)&&all(X_ADM)&&L.gaso); setMany([].concat(X_ROT,X_CULT,X_ADM),on); L.gaso=on; renderExames(); }),
+    xTog("Admissão (tudo)",all(X_ROT)&&all(X_CULT)&&all(X_ADM)&&L.gaso,()=>{ const on=!(all(X_ROT)&&all(X_CULT)&&all(X_ADM)&&L.gaso); setMany([].concat(X_ROT,X_CULT,X_ADM),on); L.gaso=on; xAdmEcg(on); renderExames(); }),
     xTog("Limpar",false,()=>{ L.sel=[]; L.gaso=false; L.livres=[]; renderExames(); }));
   const sec=(t,arr,extra)=>el("div",{class:"pack"},el("h4",{},t),...arr.map(n=>xTog(n,has(n),()=>flip(n))),extra||null);
   main.append(pk,sec("Rotina",X_ROT));
@@ -4123,7 +4128,10 @@ function xSuporte(it,redraw){
   return box;
 }
 function xRelCard(get,set,titulo){
-  const ta=el("textarea",{class:"txt",rows:6,placeholder:"Escreva o relatório médico que justifica o pedido…",oninput:e=>{ set(e.target.value); xSide(); }}); ta.value=get();
+  const ta=el("textarea",{class:"par-ta",rows:14,style:"min-height:320px;font-size:15px;line-height:1.55;padding:12px 14px",placeholder:"Escreva o relatório médico que justifica o pedido…",
+    oninput:e=>{ set(e.target.value); xSide(); cresce(); }}); ta.value=get();
+  const cresce=()=>{ ta.style.height="auto"; ta.style.height=Math.max(320,ta.scrollHeight+4)+"px"; };   /* a caixa cresce com o texto: tudo visível sem rolar */
+  setTimeout(cresce,0);
   return el("div",{class:"card"},el("h3",{},titulo||"Relatório médico"),ta,
     el("p",{class:"hint",style:"margin:6px 0 0"},"Sai em folha A4 com o timbre do IOG, assinatura e data. A justificativa do suporte anestésico entra no fim. Na guia do IPASGO, este texto vai em “Justificativa clínica”."));
 }
@@ -5992,7 +6000,22 @@ function evoAdmExames(id,b,onRe){
     lab("Exames de imagem"),img,
     el("datalist",{id:"evoImgList"},(SHARED.lists.imagem||[]).map(x=>el("option",{value:x}))),
     el("button",{class:"btn small",type:"button",onclick:()=>{ b.imagem.push({nome:"",data:todayISO(),achado:""}); onRe(); }},"+ Exame de imagem"),
+    el("div",{style:"margin-top:12px"},lab("Culturas"),evoCulEditor(b)),
     el("div",{style:"margin-top:12px"},lab("Exames laboratoriais especiais"),evoLabEditor(b,onRe)));
+}
+/* culturas no adendo/evolução: o mesmo registro do passômetro médico (e do Controle de culturas) */
+function evoCulEditor(b){
+  b.culturas=Array.isArray(b.culturas)?b.culturas:[];
+  const box=el("div");
+  const draw=()=>{ box.innerHTML="";
+    if(!b.culturas.length) box.append(el("p",{class:"hint",style:"margin:0 0 6px"},"Nenhuma cultura registrada."));
+    b.culturas.forEach((c,i)=>box.append(culRowEditor(c,()=>afterChange(),()=>{ if(culValidas([c]).length&&!confirm("Remover esta cultura? Ela sai também do passômetro.")) return; b.culturas.splice(i,1); afterChange(); draw(); })));
+    const dAdm=(evoAdmDoc(b.id,false)||{}).dataHora;
+    box.append(el("button",{class:"btn small",type:"button",onclick:()=>{ b.culturas.push(culNova(todayISO())); afterChange(); draw(); culAvisoLista(); }},"+ Cultura"));
+    if(!b.culturas.some(culCovid)) box.append(" ",el("button",{class:"btn small",type:"button",onclick:()=>{ const c=culNova(b.admissao||(dAdm||"").slice(0,10)||todayISO()); c.sitio=learn("sCultura",CUL_COVID)||CUL_COVID;
+      b.culturas.push(c); afterChange(); draw(); }},"+ RT-PCR COVID-19 (admissão)"));
+  };
+  draw(); return box;
 }
 /* lista de problemas da evolução: Enter inclui; clique duplo (ou toque duplo) no item corrige o texto; vazio remove */
 function evoProbChips(probs,onRe){
