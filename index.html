@@ -2851,7 +2851,7 @@ async function logEnvia(){
 const LOG_NOMES={admissao:"Admissão",admissao_recusada:"Admissão recusada (leito já ocupado)",limpar:"Limpar leito (saída)",transferencia:"Transferência de leito",
   pid_alinhado:"Mesmo leito cadastrado em 2 computadores: cadastro unificado",trava_pid:"Trava: tentativa de trocar o paciente de um leito ocupado (bloqueada)",
   trava_nome:"Trava: nome do paciente apagado (não enviado)",saida_nao_confirmada:"Paciente sumiu do leito sem “Limpar leito”",saida_confirmada:"Saída confirmada pelo médico",
-  arquivado:"Internação levada ao arquivo",desarquivado:"Internação voltou do arquivo (paciente no leito)",juntado:"Registros duplicados juntados",
+  arquivado:"Internação levada ao arquivo",desarquivado:"Internação voltou do arquivo (paciente no leito)",juntado:"Registros juntados",identificado:"Registro sem identificação identificado",
   rascunho_recuperado:"Texto não salvo recuperado deste computador",folha_apagada:"Folha apagada",descartado:"Registro descartado",
   restaurar_plantao:"Plantão restaurado",importar_backup:"Backup importado",conflito_resolvido:"Conflito entre computadores resolvido",versao_nova:"Sistema atualizado (versão nova)"};
 async function logModal(){
@@ -2860,19 +2860,31 @@ async function logModal(){
   const lim=Date.now()-LOG_DIAS*86400000;
   L.filter(x=>x.ts<lim).forEach(x=>{ FB.arqDel(x.id).catch(()=>{}); });
   L=L.filter(x=>x.ts>=lim).sort((a,b)=>b.ts-a.ts);
-  let q="";
-  const lista=el("div"), busca=el("input",{class:"txt",placeholder:"Filtrar por nome, leito, evento ou usuário…",oninput:e=>{ q=norm(e.target.value); draw(); }});
+  let q="", de="", ate="";
+  const dia=ts=>{ const d=new Date(ts); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+  const lista=el("div"), cont=el("span",{class:"hint",style:"margin:0 0 0 auto"}), busca=el("input",{class:"txt",placeholder:"Filtrar por nome, leito, evento, usuário ou data (ex.: 28/11)…",oninput:e=>{ q=norm(e.target.value); draw(); }});
+  const iDe=el("input",{class:"txt",type:"date",style:"max-width:160px","aria-label":"De",onchange:e=>{ de=e.target.value; marca(); draw(); }});
+  const iAte=el("input",{class:"txt",type:"date",style:"max-width:160px","aria-label":"Até",onchange:e=>{ ate=e.target.value; marca(); draw(); }});
+  const hj=dia(Date.now()), ontem=dia(Date.now()-86400000), sete=dia(Date.now()-6*86400000);
+  const rap=[["Hoje",hj,hj],["Ontem",ontem,ontem],["7 dias",sete,hj],["Todos","",""]];
+  const bts=rap.map(([l,a,b])=>el("button",{type:"button",class:"tog sm",onclick:()=>{ de=a; ate=b; iDe.value=a; iAte.value=b; marca(); draw(); }},l));
+  function marca(){ rap.forEach(([,a,b],i)=>bts[i].classList.toggle("on",de===a&&ate===b)); }
   const alerta=x=>/^(trava|saida_nao|admissao_recusada|pid_alinhado)/.test(x.ev);
   function draw(){
     lista.innerHTML="";
-    const F=L.filter(x=>!q||norm([LOG_NOMES[x.ev]||x.ev,x.nome,x.leito,x.quem,x.login,x.det].join(" ")).includes(q)).slice(0,400);
+    const F0=L.filter(x=>{ const d=dia(x.ts); if(de&&d<de) return false; if(ate&&d>ate) return false;
+      return !q||norm([LOG_NOMES[x.ev]||x.ev,x.nome,x.leito,x.quem,x.login,x.det,new Date(x.ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})].join(" ")).includes(q); });
+    const F=F0.slice(0,400);
+    cont.textContent=F0.length+(F0.length===1?" evento":" eventos")+(F0.length>F.length?" (mostrando os 400 mais recentes)":"");
     if(!F.length){ lista.append(el("p",{class:"hint"},"Nenhum evento.")); return; }
     F.forEach(x=>lista.append(el("div",{class:"list-item",style:"padding:6px 0;"+(alerta(x)?"background:#fff1ef":"")},
       el("div",{style:"width:120px;flex:none;font-variant-numeric:tabular-nums"},new Date(x.ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})),
       el("div",{style:"flex:1"},el("b",{},(alerta(x)?"⚠ ":"")+(LOG_NOMES[x.ev]||x.ev)),
         el("div",{class:"hint",style:"margin:0"},[x.leito?String(x.leito).replace(/^L/,"Leito ").replace(/^E/,"Extra "):"",x.nome,x.det,"por "+(x.quem||"?")+(x.login&&x.login!==x.quem?" ("+x.login+")":""),"computador "+String(x.pc||"").slice(-4)].filter(Boolean).join(" · "))))));
   }
-  body.innerHTML=""; body.append(el("p",{class:"hint"},`Últimos ${LOG_DIAS} dias. Linhas em vermelho: situações que o sistema bloqueou ou que precisam de conferência.`),busca,el("div",{style:"height:8px"}),lista); draw();
+  body.innerHTML=""; body.append(el("p",{class:"hint"},`Últimos ${LOG_DIAS} dias. Linhas em vermelho: situações que o sistema bloqueou ou que precisam de conferência.`),busca,
+    el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"},el("span",{class:"lbl",style:"margin:0"},"De"),iDe,el("span",{class:"lbl",style:"margin:0"},"até"),iAte,el("div",{class:"ev-togs"},...bts),cont),
+    el("div",{style:"height:8px"}),lista); marca(); draw();
 }
 
 /* ============ Versão nova do sistema ============
