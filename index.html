@@ -2853,7 +2853,7 @@ const LOG_NOMES={admissao:"Admissão",admissao_recusada:"Admissão recusada (lei
   trava_nome:"Trava: nome do paciente apagado (não enviado)",saida_nao_confirmada:"Paciente sumiu do leito sem “Limpar leito”",saida_confirmada:"Saída confirmada pelo médico",
   arquivado:"Internação levada ao arquivo",desarquivado:"Internação voltou do arquivo (paciente no leito)",juntado:"Registros juntados",identificado:"Registro sem identificação identificado",
   rascunho_recuperado:"Texto não salvo recuperado deste computador",folha_apagada:"Folha apagada",descartado:"Registro descartado",
-  restaurar_plantao:"Plantão restaurado",importar_backup:"Backup importado",conflito_resolvido:"Conflito entre computadores resolvido",versao_nova:"Sistema atualizado (versão nova)"};
+  restaurar_plantao:"Plantão restaurado",importar_backup:"Backup importado",conflito_resolvido:"Conflito entre computadores resolvido",versao_nova:"Sistema atualizado (versão nova)",saida_inatividade:"Saída automática por inatividade (1 hora sem uso)"};
 async function logModal(){
   const body=el("div",{},el("p",{class:"hint"},"Carregando…")); openModal("Registro de eventos",body);
   let L=[]; try{ L=await FB.arqTipo("log"); }catch(e){ body.innerHTML=""; body.append(el("p",{class:"ev-warn"},"Não foi possível carregar agora.")); return; }
@@ -3162,8 +3162,9 @@ function showLogin(){
   const go=el("button",{class:"btn primary",type:"button",style:"width:100%"},"Entrar");
   async function entrar(){
     err.style.color="var(--danger)"; err.textContent=""; go.disabled=true;
+    try{ sessionStorage.setItem("evo_login_novo","1"); }catch(e){}
     try{ await FB.signIn(toLoginEmail(email.value),pass.value); }
-    catch(e){ err.textContent=authMsg(e); go.disabled=false; }
+    catch(e){ try{ sessionStorage.removeItem("evo_login_novo"); }catch(x){} err.textContent=authMsg(e); go.disabled=false; }
   }
   go.addEventListener("click",entrar);
   [email,pass].forEach(i=>i.addEventListener("keydown",e=>{ if(e.key==="Enter") entrar(); }));
@@ -5199,16 +5200,16 @@ function evoBoasVindas(trocar){
         trocar&&(!EVO.compart||evoQuemAtivo())?el("button",{class:"btn",type:"button",onclick:()=>ov.remove()},"Cancelar")
               :EVO.compart?null:el("span",{class:"bv-alt"},"Não é você? ",el("button",{type:"button",onclick:()=>sairSalvando()},"Entrar com outro usuário"))),
       errQ,
-      el("div",{class:"bv-foot"},EVO.compart?"As folhas saem com a assinatura de quem for escolhido aqui. Depois de 1 hora sem uso, o site pergunta se ainda é a mesma pessoa."
+      el("div",{class:"bv-foot"},EVO.compart?"As folhas saem com a assinatura de quem for escolhido aqui. Depois de 1 hora sem uso, o site desconecta e pede login de novo."
         :noite?"Lembrete: o site desconecta após 1 hora sem uso, para proteger a sua assinatura."
         :"Bom plantão! Você pode trocar essa escolha a qualquer momento em “Trocar plantão”, na Evolução médica.")));
   document.body.append(ov); pintaMed(); go.focus();
 }
 
-/* ---- saída automática após 1h sem uso (aviso aos 55 min). Vale para todas as abas abertas deste computador. ---- */
+/* ---- saída automática após 1h sem uso (aviso aos 55 min). Vale para todas as abas abertas deste computador e para
+   todos os logins, inclusive os gerais de médicos e residentes; só o login da enfermagem não sai (não chega aqui). ---- */
 let evoUlt=Date.now(), evoAvisoEl=null, evoSaindo=false;
 function evoUltimaAtividade(){ let s=0; try{ s=Number(localStorage.getItem("evo_ult_"+EVO.email))||0; }catch(e){} return Math.max(evoUlt,s); }
-let evoQuemEl=null;
 function evoInatividade(){
   let gravado=0;
   const mark=()=>{
@@ -5216,24 +5217,15 @@ function evoInatividade(){
     if(evoUlt-gravado>20000){ gravado=evoUlt; try{ localStorage.setItem("evo_ult_"+EVO.email,String(evoUlt)); }catch(e){} }
     if(evoAvisoEl){ evoAvisoEl.remove(); evoAvisoEl=null; }
   };
+  let novo=false; try{ novo=!!sessionStorage.getItem("evo_login_novo"); sessionStorage.removeItem("evo_login_novo"); }catch(e){}
+  if(!novo){ let ult=0; try{ ult=Number(localStorage.getItem("evo_ult_"+EVO.email))||0; }catch(e){}
+    if(ult&&Date.now()-ult>=EVO_IDLE_SAIR){ evoSairInativo(); return; } }   /* navegador reaberto depois de 1 h sem uso: pede login de novo */
   ["pointerdown","keydown","wheel","touchstart","mousemove","scroll"].forEach(ev=>document.addEventListener(ev,mark,{passive:true,capture:true}));
   mark();
   setInterval(evoViraTurno,60000);
   setInterval(()=>{
     if(evoSaindo) return;
     const idle=Date.now()-evoUltimaAtividade();
-    if(EVO.compart){                     /* login geral: não sai; pergunta se ainda é o mesmo médico */
-      if(idle>=EVO_IDLE_SAIR&&EVO.eu&&!evoQuemEl&&!document.getElementById("bvOv")){
-        const fecha=()=>{ evoQuemEl.remove(); evoQuemEl=null; evoUlt=Date.now(); try{ localStorage.setItem("evo_ult_"+EVO.email,String(evoUlt)); }catch(e){} };
-        evoQuemEl=el("div",{class:"overlay",style:"z-index:160"},el("div",{class:"modal",style:"width:min(460px,100%)"},el("div",{class:"body"},
-          el("h3",{style:"margin:0 0 8px"},`Ainda é ${EVO.perfil&&EVO.perfil.sexo==="F"?"a":"o"} ${evoTratamento()}?`),
-          el("p",{style:"margin:0 0 14px"},"O computador ficou mais de 1 hora sem uso. As folhas saem com a assinatura do médico escolhido."),
-          el("div",{style:"display:flex;gap:8px"},el("button",{class:"btn primary",type:"button",onclick:fecha},"Sim, continuar"),
-            el("button",{class:"btn",type:"button",onclick:()=>{ fecha(); evoBoasVindas(true); }},"Trocar médico")))));
-        document.body.append(evoQuemEl);
-      }
-      return;
-    }
     if(idle>=EVO_IDLE_SAIR){ evoSairInativo(); return; }
     if(idle>=EVO_IDLE_AVISO){
       const min=Math.max(1,Math.ceil((EVO_IDLE_SAIR-idle)/60000));
@@ -5266,7 +5258,9 @@ function evoViraTurno(){
   if(aberta&&!document.querySelector(".overlay")){ evoTopo(); renderEvo(); }
 }
 async function evoSairInativo(){
-  evoSaindo=true;
+  if(evoSaindo) return; evoSaindo=true;
+  try{ logEv("saida_inatividade",{det:EVO.compart&&EVO.eu?"médico escolhido: "+EVO.eu:""}); await Promise.race([logEnvia(),new Promise(r=>setTimeout(r,2000))]); }catch(e){}
+  if(EVO.compart){ try{ localStorage.removeItem(evoQuemKey()); }catch(e){} }   /* login geral: o próximo a entrar escolhe de novo quem assina */
   try{ save(); await Promise.race([pushDirty(true),new Promise(r=>setTimeout(r,5000))]); }catch(e){}
   try{ sessionStorage.setItem("evo_saiu","1"); }catch(e){}
   FB.signOut().then(()=>location.reload());
