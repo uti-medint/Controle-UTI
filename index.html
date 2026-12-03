@@ -6730,6 +6730,9 @@ function evoAdmHtml(id,enf){
   const devs=devEntries(b,(dh||todayISO()).slice(0,10)).map(x=>`${e(x.l)}${x.sit?" "+e(x.sit):""}${x.data?" "+fmtDate(x.data):""}`).join(" · ");
   const imgs=(b.imagem||[]).filter(x=>x.nome).sort((a,z)=>String(z.data).localeCompare(String(a.data))).map(x=>`<b>${e(x.nome)}</b>${x.data?" "+fmtDate(x.data):""}${x.achado?": "+e(x.achado):""}`).join(" · ");
   const lab=labEspOn(b)?(b.labesp.exames||[]).filter(x=>x.nome).map(x=>{ const r=(x.res||[]).filter(y=>y&&String(y.valor||"").trim()).sort(ordData).slice(-3); return `<b>${e(x.nome)}</b>${x.unidade?" ("+e(x.unidade)+")":""}: `+r.map(y=>`${e(y.valor)}${y.data?" ("+fmtDate(y.data)+")":""}`).join(", "); }).join(" · "):"";
+  const culs=culValidas(b.culturas).slice().sort(ordData).map(c=>{ const g=culGermeTxt(c), per=culViral(c)?[]:(c.perfil||[]).concat(culOutroTxt(c)?[culOutroTxt(c)]:[]), r=culRes(c);
+    if(culCovid(c)) return `${c.data?fmtDate(c.data)+" ":""}<b>${e(c.sitio)}</b>: ${r==="pend"?"aguardando":r==="pos"?"<b>positivo</b>":e(culResLabel(r,c).toLowerCase())}`;
+    return `${c.data?fmtDate(c.data)+" ":""}<b>${e(c.sitio||"Cultura")}</b>: ${r==="neg"?(culViral(c)?"não detectado":"negativa"):r==="cont"?e(g)+" (contaminante)":g?"<b>"+e(g)+"</b>":"aguardando"}${per.length?" – "+e(per.join(", ")):""}`; }).join(" · ");
   const probs=[evoPOTxt(d.cir),...(p.problemas||[])].filter(Boolean).map(e).join(" · ");
   const k=d.conduta, fx=[k.fixos.adm&&"Faço admissão em UTI",k.fixos.exames&&"Solicito exames admissionais",k.fixos.vig&&"Vigilância e cuidados intensivos"].filter(Boolean).join(" · ");
   const atb=k.atbSem?"Sem antibiótico":(k.atbs||[]).map(a=>`<b>${e(a.nome)}</b>${a.ini?", início "+fmtDate(a.ini):""}${a.foco?" · foco: <b>"+e(a.foco.toLowerCase())+"</b>":""}`).join("; ");
@@ -6758,6 +6761,7 @@ ${d.meds.trim()?`<h3>Medicações de uso contínuo</h3><p style="white-space:pre
 <div class="pb"></div><div class="hd"><div>${logo}</div><div class="tt"><div class="u">UNIDADE DE TERAPIA INTENSIVA – IOG</div><div class="d">ADENDO DE INTERNAÇÃO (continuação)</div></div><div class="dt"><b>${e(p.nome)}</b><br>${e(bedLabel(b))} · ${dtx}</div></div>
 <div class="two"><div><h3>Dispositivos invasivos</h3><p>${devs||"—"}</p></div>${d.escores.saps3||d.escores.sofa?`<div><h3>Escores</h3><p>${d.escores.saps3?"<b>SAPS 3:</b> "+e(d.escores.saps3):""}${d.escores.saps3&&d.escores.sofa?" · ":""}${d.escores.sofa?"<b>SOFA:</b> "+e(d.escores.sofa):""}</p></div>`:"<div></div>"}</div>
 ${imgs||lab?`<h3>Exames de imagem e laboratoriais</h3><p>${[imgs,lab].filter(Boolean).join(" · ")}</p>`:""}
+${culs?`<h3>Culturas</h3><p>${culs}</p>`:""}
 <div class="two"><div><h3>Diagnósticos / lista de problemas</h3><p>${probs}</p></div><div><h3>CID-10 principal</h3><p><b>${e(d.cid.cod)}</b> — ${e(d.cid.desc)}</p></div></div>
 <h3>Conduta</h3><div>${conduta}</div>${protos}
 ${fx?`<p><b>${fx}</b></p>`:""}${k.livre.trim()?`<p style="white-space:pre-wrap">${e(k.livre)}</p>`:""}
