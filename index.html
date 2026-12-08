@@ -866,7 +866,7 @@ try{
     }),
     hemoCfgListen:(cb,onErr)=>onSnapshot(doc(db,"hemo","_config"),s=>cb(s.exists()?s.data():{}),onErr),
     hemoCfgSet:data=>setDoc(doc(db,"hemo","_config"),data,{merge:true}),
-    hemoInativos:()=>getDocs(query(collection(db,"hemo"),where("ativo","==",false))).then(q=>q.docs.map(d=>d.data()))
+    hemoDel:id=>deleteDoc(doc(db,"hemo",id))
   };
   window.__fbResolve(window.FB);
 }catch(e){ console.error(e); window.__fbResolve(null); }
@@ -8875,8 +8875,8 @@ function evoNavRefresh(){
    Cada pedido é um documento da coleção "hemo" do Firebase, FORA dos dados que todo computador carrega ("parts"):
    assim o login da hemoterapia (HEMO_LOGIN) lê só os pedidos (cadastro do paciente, lista de problemas, ficha,
    guia do plano e relatório) e nada mais do sistema. As regras do Firebase (console) garantem isso.
-   O pedido fica "ativo" enquanto o paciente está na UTI; na alta (Limpar leito / transferência para fora) qualquer
-   computador da UTI marca ativo:false e ele vai para o histórico (continua guardado).
+   O pedido fica guardado enquanto o paciente está na UTI; na alta (Limpar leito) um computador da UTI o apaga.
+   O documento "_config" da mesma coleção guarda as logos da ficha (só coordenadores trocam a do serviço).
    A hemoterapia muda o andamento (recebido → em preparo → liberado, ou cancelado) e pode mandar uma mensagem;
    cada mudança aparece como aviso na tela dos médicos e da enfermagem até alguém clicar em “Ciente”. */
 const HEMO_LOGIN="hemoterapia@uti.local", HEMO_USER="hemoterapia";
@@ -8890,7 +8890,7 @@ const HEMO_ESP=[["exs","Preparado de hemocomponentes para exsanguíneo transfus�
 const HEMO_ST=[["enviado","Enviado"],["recebido","Recebido"],["preparo","Em preparo"],["liberado","Liberado"],["transfundido","Transfundido"],["cancelado","Cancelado"]];
 const HEMO_REL_HB=10;                     /* Hb acima disto, com pedido de hemácias, exige relatório */
 const HEMO_REL_COMP=["crio","cpt","f8"];   /* hemocomponentes que sempre exigem relatório */
-const HMS={docs:{},ok:false,erro:"",tab:"lista",draft:null,hist:null,souHemo:false,primeira:true,filtro:"ativos",cfg:{logoServ:"",logoSis:""},avisados:{}};
+const HMS={docs:{},ok:false,erro:"",tab:"lista",draft:null,hist:null,souHemo:false,primeira:true,filtro:"ativos",cfg:{logoServ:"",logoSis:""},avisados:{},alta:{}};
 const HEMO_VISTO_KEY="hemo_visto_v1";
 
 function hemoStLabel(k){ return (HEMO_ST.find(x=>x[0]===k)||["","—"])[1]; }
@@ -9113,14 +9113,18 @@ function hemoMandaObs(r,obs){
   const now=Date.now(), quem=HMS.souHemo?HEMO_USER:(netUser||"");
   return hemoMuda(r.id,cur=>({obs,stEm:now,stPor:quem,hist:(cur.hist||[]).concat({st:cur.st,ts:now,por:quem,obs})}),"Mensagem enviada");
 }
-/* computadores da UTI: acompanham o paciente (troca de leito, lista de problemas) e mandam o pedido para o histórico na alta */
+/* computadores da UTI: acompanham o paciente (troca de leito, lista de problemas) e apagam o pedido na alta */
 function hemoSyncLeitos(){
   if(HMS.souHemo||!HMS.ok||!SV.med||!window.FB||!FB.hemoTx) return;
   const now=Date.now();
   hemoLista().forEach(r=>{
     if(now-r.ts<90000) return;
     const b=r.pid?SV.med.beds.find(x=>bedHasPatient(x)&&pacOf(x.id).pid===r.pid):null;
-    if(!b){ FB.hemoTx(r.id,cur=>cur.ativo?{ativo:false,altaEm:now}:null).catch(e=>console.warn("hemo alta",e)); return; }
+    if(!b){   /* alta: apaga o pedido, depois de conferir de novo na rodada seguinte (30 s) que o paciente saiu mesmo */
+      if(HMS.alta[r.id]&&now-HMS.alta[r.id]>=25000){ delete HMS.alta[r.id]; FB.hemoDel(r.id).catch(e=>console.warn("hemo alta",e)); }
+      else if(!HMS.alta[r.id]) HMS.alta[r.id]=now;
+      return; }
+    delete HMS.alta[r.id];
     const lt=bedLabel(b), pr=b.problemas.slice();
     if(r.leito!==b.id||r.leitoTxt!==lt||JSON.stringify(r.problemas||[])!==JSON.stringify(pr))
       FB.hemoTx(r.id,cur=>(cur.leito===b.id&&cur.leitoTxt===lt&&JSON.stringify(cur.problemas||[])===JSON.stringify(pr))?null:{leito:b.id,leitoTxt:lt,problemas:pr}).catch(e=>console.warn("hemo leito",e));
@@ -9221,39 +9225,24 @@ function renderHemo(){
   wrap.scrollTop=st;
 }
 function hemoListaView(inner){
-  const f=HMS.filtro, at=hemoLista();
-  inner.append(el("div",{class:"seg",role:"group","aria-label":"Filtro",style:"margin-bottom:14px"},
-    ...[["ativos","Internados ("+at.length+")"],["hist","Histórico (após a alta)"]].map(([k,l])=>
-      el("button",{type:"button",class:f===k?"on":"","aria-pressed":f===k?"true":"false",onclick:()=>{ HMS.filtro=k; if(k==="hist") hemoCarregaHist(); renderHemo(); }},l))));
+  const rs=hemoLista().sort((a,b)=>(hemoAberto(b)-hemoAberto(a))||((b.f.tipo==="ext")-(a.f.tipo==="ext"))||(b.ts-a.ts));
+  inner.append(el("h3",{style:"margin:0 0 10px"},"Pacientes internados ("+rs.length+(rs.length===1?" pedido)":" pedidos)")));
   const card=el("div",{class:"card"}); inner.append(card);
-  let rs;
-  if(f==="hist"){
-    if(!HMS.hist){ card.append(el("p",{class:"hint",style:"margin:0"},"Carregando o histórico…")); return; }
-    const q=el("input",{class:"txt",type:"search",placeholder:"Buscar por nome, leito ou prontuário",value:HMS.q||"",style:"max-width:380px;margin-bottom:10px",
-      oninput:e=>{ HMS.q=e.target.value; clearTimeout(HMS.qt); HMS.qt=setTimeout(()=>{ renderHemo(); const i=$("#hemoApp input[type=search]"); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250); }});
-    card.append(q);
-    const n=norm(HMS.q||"");
-    rs=HMS.hist.filter(r=>!n||norm([r.pac.nome,r.leitoTxt,r.pac.pront,r.pac.nint].join(" ")).includes(n)).sort((a,b)=>b.ts-a.ts);
-  } else rs=at.slice().sort((a,b)=>(hemoAberto(b)-hemoAberto(a))||((b.f.tipo==="ext")-(a.f.tipo==="ext"))||(b.ts-a.ts));
-  if(!rs.length){ card.append(el("p",{class:"hint",style:"margin:0"},f==="hist"?"Nenhum pedido no histórico.":HMS.souHemo?"Nenhum pedido de transfusão de pacientes internados.":"Nenhum pedido de transfusão dos pacientes internados."+(hemoPodePedir()?" Use “Novo pedido”.":""))); }
+  if(!rs.length){ card.append(el("p",{class:"hint",style:"margin:0"},HMS.souHemo?"Nenhum pedido de transfusão de pacientes internados.":"Nenhum pedido de transfusão dos pacientes internados."+(hemoPodePedir()?" Use “Novo pedido”.":""))); }
   rs.forEach(r=>{
     card.append(el("div",{class:"list-item hm-it",style:"padding:9px 0;flex-wrap:wrap"},
       el("div",{style:"flex:1;min-width:240px"},
         el("b",{},(r.leitoTxt?r.leitoTxt+" · ":"")+(r.pac.nome||"Sem nome")," ",el("span",{class:"hm-st "+r.st},hemoStLabel(r.st)),
           r.f&&r.f.tipo==="ext"?el("span",{class:"hm-st ext"},"Extrema urgência"):r.f&&r.f.tipo==="urg"?el("span",{class:"hm-st urg"},"Urgente"):null),
         el("div",{class:"hm-c"},hemoResumoComp(r)),
-        el("div",{class:"hint",style:"margin:0"},"Pedido nº "+hemoCod(r)+" · "+hemoQuando(r.ts)+(r.medico?" · "+r.medico:"")+(r.altaEm?" · alta em "+hemoQuando(r.altaEm):"")),
+        el("div",{class:"hint",style:"margin:0"},"Pedido nº "+hemoCod(r)+" · "+hemoQuando(r.ts)+(r.medico?" · "+r.medico:"")),
         r.obs?el("div",{class:"hm-obs"},"Hemoterapia: “"+r.obs+"”"):null),
-      !HMS.souHemo&&r.ativo&&r.st==="liberado"?el("button",{class:"btn small primary hm-trb",type:"button",onclick:()=>hemoTransfundido(r)},"Transfundido"):null,
+      !HMS.souHemo&&r.st==="liberado"?el("button",{class:"btn small primary hm-trb",type:"button",onclick:()=>hemoTransfundido(r)},"Transfundido"):null,
       el("button",{class:"btn small",type:"button",onclick:()=>hemoDetalhe(r.id,r)},"Abrir"),
       el("button",{class:"btn small no-mobile",type:"button",onclick:()=>xPrintHtml(hemoSheetsHtml(r,{vias:1}))},"Imprimir")));
   });
-  inner.append(el("p",{class:"hint"},HMS.souHemo?"Os pedidos aparecem aqui assim que o médico da UTI envia. Depois da alta do paciente, ficam no “Histórico”."
-    :"Os pedidos ficam aqui até a alta do paciente e depois vão para o “Histórico”. A hemoterapia vê apenas estes pedidos (cadastro do paciente, lista de problemas, ficha, guia e relatório)."));
-}
-async function hemoCarregaHist(){
-  try{ const L=await FB.hemoInativos(); HMS.hist=L; }catch(e){ console.error(e); HMS.hist=[]; toast("Não foi possível carregar o histórico"); }
-  if(view==="hemo") renderHemo();
+  inner.append(el("p",{class:"hint"},"Os pedidos ficam aqui enquanto o paciente está internado na UTI e são apagados na alta (Limpar leito). A via impressa e assinada é o registro definitivo."
+    +(HMS.souHemo?"":" A hemoterapia vê apenas estes pedidos (cadastro do paciente, lista de problemas, ficha, guia e relatório).")));
 }
 /* detalhe do pedido (UTI e hemoterapia) */
 function hemoDetalhe(id,fallback){
