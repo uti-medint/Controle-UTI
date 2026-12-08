@@ -9448,8 +9448,8 @@ function hemoBoot(){
   ["#hub","#app","#pocusApp","#examApp","#culApp","#parApp","#evoApp"].forEach(q=>{ const x=$(q); if(x) x.hidden=true; });
   $("#hemoApp").hidden=false;
   hemoOuvir(); renderHemo();
-  let tk=0; setInterval(()=>{ tk++; const L=hemoNaoVistos(), ext=L.some(r=>r.st==="enviado"&&r.f&&r.f.tipo==="ext");   /* extrema urgência: a cada 20 s; o resto: a cada 1 min */
-    if(ext) hemoSom(3); else if(L.length&&tk%3===0) hemoSom(2); },20000);
+  let tk=0; setInterval(()=>{ tk++; const L=hemoNaoVistos(), ext=L.some(r=>r.st==="enviado"&&r.f&&r.f.tipo==="ext");   /* som repetido: extrema urgência a cada 1 min; o resto a cada 5 min */
+    if(ext) hemoSom(3); else if(L.length&&tk%5===0) hemoSom(2); },60000);
   setInterval(()=>{ if(needRender&&!editingNow()){ needRender=false; renderHemo(); } },3000);
 }
 
