@@ -311,7 +311,18 @@ textarea.txt.lines:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 .chip.dev.warn{background:#fdecea;color:var(--danger);font-weight:700}
 .poc-pac .lb2{font-size:12px;color:var(--muted);margin:6px 0 2px}
 .hub-logo{height:34px;width:auto;margin-right:4px}
-/* solicitação de transfusão */
+/* solicitação de transfusão: tom vermelho só nesta parte do site */
+body.tema-hemo{--accent:#a3203a;--accent-soft:#fbe6ea;--bg:#fbf4f5;--line:#e8d3d7}
+body.tema-hemo #hemoApp header.top{background:linear-gradient(90deg,#7a1f3d,#a3203a);border-bottom:0;color:#fff}
+body.tema-hemo #hemoApp header.top h1,body.tema-hemo #hemoApp header.top .saved{color:#fff}
+body.tema-hemo #hemoApp header.top .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
+body.tema-hemo #hemoApp header.top .btn.primary{background:#fff;color:#7a1f3d;border-color:#fff}
+body.tema-hemo #hemoApp header.top h1::before{content:"🩸 ";}
+body.tema-hemo .card{border-color:#ecd6da}
+.hm-st.transfundido{background:#2e2e2e;color:#fff}
+.hm-big{min-height:48px;font-size:16px;width:100%;margin-top:6px}
+.hm-tr .txt{width:100%;min-height:44px}.hm-tr2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:700px){.hm-tr2{grid-template-columns:1fr}.hm-it .btn.small{min-height:44px;padding:0 16px}.hm-trb{flex:1 0 100%}#hemoApp .cwrap{padding:12px 10px 70px}.hm-comp .tog{min-width:0;flex:1}}
 .hm-st{display:inline-block;font-size:11.5px;font-weight:700;border-radius:10px;padding:2px 9px;text-transform:uppercase;letter-spacing:.03em;background:#eef2f1;color:var(--muted);margin-left:4px}
 .hm-st.enviado{background:#e8eef9;color:#1f3d7a}.hm-st.recebido{background:#efe8f9;color:#4b2a7a}.hm-st.preparo{background:var(--atb-soft);color:var(--atb)}
 .hm-st.liberado{background:var(--accent-soft);color:var(--accent)}.hm-st.cancelado{background:#f1f1f1;color:#777;text-decoration:line-through}
@@ -3486,6 +3497,7 @@ function showView(v){
   $("#culApp").hidden=v!=="cult";
   $("#parApp").hidden=v!=="par";
   $("#hemoApp").hidden=v!=="hemo";
+  document.body.classList.toggle("tema-hemo",v==="hemo");
   $("#evoApp").hidden=v!=="evo";
   if(v==="med"||v==="enf"){
     S=SV[v]; selected=SEL[v]; MAPA[v]=true;
@@ -8857,14 +8869,14 @@ function evoNavRefresh(){
    A hemoterapia muda o andamento (recebido → em preparo → liberado, ou cancelado) e pode mandar uma mensagem;
    cada mudança aparece como aviso na tela dos médicos e da enfermagem até alguém clicar em “Ciente”. */
 const HEMO_LOGIN="hemoterapia@uti.local", HEMO_USER="hemoterapia";
-const HEMO_HOSP="Instituto Ortopédico de Goiânia";
+const HEMO_HOSP="Instituto Ortopédico de Goiânia — UTI";
 /* hemocomponentes: chave, nome (como na ficha), unidade que aparece depois da quantidade */
-const HEMO_COMP=[["ch","Concentrado de hemácias","U"],["chl","Concentrado de hemácias lavadas","U"],["pf","Plasma fresco","mL"],["cp","Concentrado de plaquetas","U"],
+const HEMO_COMP=[["ch","Concentrado de hemácias","U"],["chl","Concentrado de hemácias lavadas","U"],["pf","Plasma fresco","U"],["cp","Concentrado de plaquetas","U"],
   ["cpa","Concentrado de plaquetas por aférese","U"],["crio","Crioprecipitado","U"],["cpt","Complexo protrombínico","UI"],["f8","Concentrado de fator VIII","UI"]];
 const HEMO_TIPO=[["prog","Programada"],["nurg","Não urgente","a se realizar dentro de 24 horas"],["urg","Urgente","a se realizar dentro de 3 horas"],
   ["ext","Extrema urgência","quando qualquer retardo na administração da transfusão pode acarretar riscos à vida do paciente"]];
 const HEMO_ESP=[["exs","Preparado de hemocomponentes para exsanguíneo transfusão"],["plasma","Plasmaférese terapêutica"],["cita","Citaférese terapêutica"],["sang","Sangria terapêutica"]];
-const HEMO_ST=[["enviado","Enviado"],["recebido","Recebido"],["preparo","Em preparo"],["liberado","Liberado"],["cancelado","Cancelado"]];
+const HEMO_ST=[["enviado","Enviado"],["recebido","Recebido"],["preparo","Em preparo"],["liberado","Liberado"],["transfundido","Transfundido"],["cancelado","Cancelado"]];
 const HEMO_REL_HB=10;                     /* Hb acima disto, com pedido de hemácias, exige relatório */
 const HEMO_REL_COMP=["crio","cpt","f8"];   /* hemocomponentes que sempre exigem relatório */
 const HMS={docs:{},ok:false,erro:"",tab:"lista",draft:null,hist:null,souHemo:false,primeira:true,filtro:"ativos"};
@@ -8875,7 +8887,7 @@ function hemoTipoLabel(k){ return (HEMO_TIPO.find(x=>x[0]===k)||["",""])[1]; }
 function hemoQuando(ts){ return ts?new Date(ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""; }
 function hemoCod(r){ return String(r.id||"").slice(-5).toUpperCase(); }
 function hemoLista(){ return Object.values(HMS.docs).filter(r=>r&&r.ativo).sort((a,b)=>b.ts-a.ts); }
-function hemoAberto(r){ return r.st!=="cancelado"&&r.st!=="liberado"; }
+function hemoAberto(r){ return r.st!=="cancelado"&&r.st!=="liberado"&&r.st!=="transfundido"; }
 function hemoPodePedir(){ return !HMS.souHemo&&EVO.on&&!EVO.oculto; }   /* médicos e residentes (a enfermagem só acompanha) */
 
 /* ---- rascunho ---- */
@@ -8916,7 +8928,7 @@ function hemoGatilhos(f){
   const out=[], hb=evoNum(f.hb), ht=evoNum(f.ht);
   if(hb!=null&&hb>HEMO_REL_HB&&hemoTemHemacias(f)) out.push("Hb acima de "+HEMO_REL_HB+" g/dL ("+f.hb+" g/dL) com pedido de concentrado de hemácias");
   HEMO_COMP.filter(([k])=>HEMO_REL_COMP.includes(k)&&hemoCompOn(f,k)).forEach(([,n])=>out.push(n));
-  if(hb==null||ht==null) out.push(hb==null&&ht==null?"Hb e Ht não informados":hb==null?"Hb não informada":"Ht não informado");
+  if(hb==null&&ht==null) out.push("Hb e Ht não informados");
   if(f.tipo==="ext") out.push("Solicitação de extrema urgência");
   return out;
 }
@@ -9038,6 +9050,27 @@ function hemoMudaSt(r,st,obs){
     return ch;
   },"Andamento: "+hemoStLabel(st));
 }
+function hemoTransfundido(r){
+  const tec=el("input",{class:"txt",type:"text",placeholder:"Nome do técnico que realizou",value:(()=>{ try{ return localStorage.getItem("hemo_tecnico")||""; }catch(e){ return ""; } })()});
+  const agora=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  const ini=el("input",{class:"txt",type:"datetime-local",value:agora}), fim=el("input",{class:"txt",type:"datetime-local",value:""});
+  const reac=[""]; const sn=el("span",{class:"hm-sn"});
+  const drawSn=()=>{ sn.innerHTML=""; [["N","Não"],["S","Sim"]].forEach(([k,l])=>sn.append(hemoTog(l,reac[0]===k,()=>{ reac[0]=k; drawSn(); }))); }; drawSn();
+  const obs=el("input",{class:"txt",type:"text",placeholder:"Observação (opcional): nº das bolsas, intercorrências…"});
+  const fl=(l,n)=>el("div",{style:"margin-bottom:10px"},el("label",{class:"lbl"},l),n);
+  const ok=el("button",{class:"btn primary hm-big",type:"button",onclick:async()=>{
+    if(!tec.value.trim()){ tec.focus(); toast("Informe o técnico"); return; }
+    if(!reac[0]){ toast("Informe se houve reação transfusional"); return; }
+    try{ localStorage.setItem("hemo_tecnico",tec.value.trim()); }catch(e){}
+    const now=Date.now(), quem=netUser||"", tr={tecnico:tec.value.trim(),ini:ini.value,fim:fim.value,reacao:reac[0],obs:obs.value.trim(),em:now,por:quem};
+    const txt="Transfundido por "+tr.tecnico+(tr.reacao==="S"?" · COM reação transfusional":"")+(tr.obs?" · "+tr.obs:"");
+    if(await hemoMuda(r.id,cur=>({st:"transfundido",stEm:now,stPor:quem,tr,hist:(cur.hist||[]).concat({st:"transfundido",ts:now,por:quem,obs:txt})}),"Transfusão registrada")) fecha();
+  }},"Confirmar transfusão");
+  const body=el("div",{class:"hm-tr"},el("p",{style:"margin:0 0 10px"},el("b",{},(r.leitoTxt?r.leitoTxt+" · ":"")+(r.pac.nome||"")),el("br"),hemoResumoComp(r)),
+    fl("Técnico que realizou a transfusão",tec),el("div",{class:"hm-tr2"},fl("Início",ini),fl("Término",fim)),
+    fl("Houve reação transfusional?",sn),fl("Observação",obs),ok);
+  const fecha=openModal("Registrar transfusão",body);
+}
 function hemoMandaObs(r,obs){
   const now=Date.now(), quem=HMS.souHemo?HEMO_USER:(netUser||"");
   return hemoMuda(r.id,cur=>({obs,stEm:now,stPor:quem,hist:(cur.hist||[]).concat({st:cur.st,ts:now,por:quem,obs})}),"Mensagem enviada");
@@ -9151,6 +9184,7 @@ function hemoListaView(inner){
         el("div",{class:"hm-c"},hemoResumoComp(r)),
         el("div",{class:"hint",style:"margin:0"},"Pedido nº "+hemoCod(r)+" · "+hemoQuando(r.ts)+(r.medico?" · "+r.medico:"")+(r.altaEm?" · alta em "+hemoQuando(r.altaEm):"")),
         r.obs?el("div",{class:"hm-obs"},"Hemoterapia: “"+r.obs+"”"):null),
+      !HMS.souHemo&&r.ativo&&r.st==="liberado"?el("button",{class:"btn small primary hm-trb",type:"button",onclick:()=>hemoTransfundido(r)},"Transfundido"):null,
       el("button",{class:"btn small",type:"button",onclick:()=>hemoDetalhe(r.id,r)},"Abrir"),
       el("button",{class:"btn small no-mobile",type:"button",onclick:()=>xPrintHtml(hemoSheetsHtml(r,{vias:1}))},"Imprimir")));
   });
@@ -9201,7 +9235,9 @@ function hemoDetalhe(id,fallback){
           el("button",{class:"btn danger",type:"button",onclick:()=>{ const m=prompt("Motivo do cancelamento (aparece para a UTI):",""); if(m===null) return; hemoMudaSt(r,"cancelado",m.trim()||"Cancelado pela hemoterapia"); }},"Cancelar")),
         el("p",{class:"hint",style:"margin:6px 0 0"},"Cada mudança aparece como aviso na tela dos médicos e da enfermagem da UTI."));
     }
-    if(ativo&&!HMS.souHemo&&hemoPodePedir()&&r.st!=="cancelado"){
+    if(ativo&&!HMS.souHemo&&r.st==="liberado") hist.append(el("div",{class:"hm-acts"},el("button",{class:"btn primary hm-big",type:"button",onclick:()=>hemoTransfundido(r)},"Marcar como transfundido")));
+    if(r.tr) hist.append(el("div",{class:"hm-obs",style:"margin-top:8px"},"Transfusão: "+r.tr.tecnico+(r.tr.ini?" · início "+r.tr.ini.replace("T"," "):"")+(r.tr.fim?" · término "+r.tr.fim.replace("T"," "):"")+" · reação: "+(r.tr.reacao==="S"?"SIM":"não")));
+    if(ativo&&!HMS.souHemo&&hemoPodePedir()&&r.st!=="cancelado"&&r.st!=="transfundido"){
       hist.append(el("div",{class:"hm-acts"},el("button",{class:"btn danger",type:"button",onclick:()=>{ const m=prompt("Cancelar este pedido? Escreva o motivo (aparece para a hemoterapia):",""); if(m===null) return; hemoMudaSt(r,"cancelado",m.trim()||"Cancelado pela UTI"); }},"Cancelar pedido")));
     }
   };
@@ -9366,7 +9402,7 @@ function hemoDoPassometro(b){
 
 /* ---- login exclusivo da hemoterapia: só esta tela, sem carregar nenhum outro dado da UTI ---- */
 function hemoBoot(){
-  HMS.souHemo=true; view="hemo";
+  HMS.souHemo=true; view="hemo"; document.body.classList.add("tema-hemo");
   document.title="Hemoterapia · UTI IOG";
   ["#hub","#app","#pocusApp","#examApp","#culApp","#parApp","#evoApp"].forEach(q=>{ const x=$(q); if(x) x.hidden=true; });
   $("#hemoApp").hidden=false;
