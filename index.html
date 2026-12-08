@@ -353,6 +353,12 @@ body.tema-hemo .card{border-color:#ecd6da}
 .hm-pop-it.ext{background:#fdecea;margin:0 -14px;padding:8px 14px}
 .hm-pop-c{font-size:13.5px;margin:2px 0}.hm-pop-s{font-size:13px;color:var(--muted)}.hm-pop-o{font-size:13px;color:#4b2a7a;font-style:italic}
 .hm-pop-b{display:flex;flex-direction:column;gap:6px}
+.hm-lgs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.hm-lgbox{border:1px dashed var(--line);border-radius:10px;padding:10px;min-height:120px;display:flex;flex-direction:column;gap:8px}
+.hm-lgbox img{max-height:90px;max-width:100%;object-fit:contain;align-self:flex-start}
+.hm-ext-banner{background:var(--danger);color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:14px;font-weight:700;font-size:16px;animation:hmPulse 1.2s infinite alternate}
+@keyframes hmPulse{from{opacity:1}to{opacity:.75}}
+.hm-pop-tag{display:table;font-size:11.5px;font-weight:800;border-radius:8px;padding:2px 8px;background:var(--danger);color:#fff;margin-bottom:3px}
 /* impressão */
 #printArea{display:none}
 @page{size:A4 landscape;margin:8mm}
@@ -855,6 +861,8 @@ try{
       if(!snap.exists()) throw Object.assign(new Error("pedido não encontrado"),{code:"not-found"});
       const ch=fn(snap.data()); if(ch) tx.update(ref,ch); return ch;
     }),
+    hemoCfgListen:(cb,onErr)=>onSnapshot(doc(db,"hemo","_config"),s=>cb(s.exists()?s.data():{}),onErr),
+    hemoCfgSet:data=>setDoc(doc(db,"hemo","_config"),data,{merge:true}),
     hemoInativos:()=>getDocs(query(collection(db,"hemo"),where("ativo","==",false))).then(q=>q.docs.map(d=>d.data()))
   };
   window.__fbResolve(window.FB);
@@ -8869,7 +8877,7 @@ function evoNavRefresh(){
    A hemoterapia muda o andamento (recebido → em preparo → liberado, ou cancelado) e pode mandar uma mensagem;
    cada mudança aparece como aviso na tela dos médicos e da enfermagem até alguém clicar em “Ciente”. */
 const HEMO_LOGIN="hemoterapia@uti.local", HEMO_USER="hemoterapia";
-const HEMO_HOSP="Instituto Ortopédico de Goiânia — UTI";
+const HEMO_HOSP="Instituto Ortopédico de Goiânia — OX UTI";
 /* hemocomponentes: chave, nome (como na ficha), unidade que aparece depois da quantidade */
 const HEMO_COMP=[["ch","Concentrado de hemácias","U"],["chl","Concentrado de hemácias lavadas","U"],["pf","Plasma fresco","U"],["cp","Concentrado de plaquetas","U"],
   ["cpa","Concentrado de plaquetas por aférese","U"],["crio","Crioprecipitado","U"],["cpt","Complexo protrombínico","UI"],["f8","Concentrado de fator VIII","UI"]];
@@ -8879,7 +8887,7 @@ const HEMO_ESP=[["exs","Preparado de hemocomponentes para exsanguíneo transfus�
 const HEMO_ST=[["enviado","Enviado"],["recebido","Recebido"],["preparo","Em preparo"],["liberado","Liberado"],["transfundido","Transfundido"],["cancelado","Cancelado"]];
 const HEMO_REL_HB=10;                     /* Hb acima disto, com pedido de hemácias, exige relatório */
 const HEMO_REL_COMP=["crio","cpt","f8"];   /* hemocomponentes que sempre exigem relatório */
-const HMS={docs:{},ok:false,erro:"",tab:"lista",draft:null,hist:null,souHemo:false,primeira:true,filtro:"ativos"};
+const HMS={docs:{},ok:false,erro:"",tab:"lista",draft:null,hist:null,souHemo:false,primeira:true,filtro:"ativos",cfg:{logoServ:"",logoSis:""},avisados:{}};
 const HEMO_VISTO_KEY="hemo_visto_v1";
 
 function hemoStLabel(k){ return (HEMO_ST.find(x=>x[0]===k)||["","—"])[1]; }
@@ -8945,9 +8953,9 @@ function hemoRegistro(d){
 const HEMO_PCSS=`
 .hf{position:absolute;left:13mm;right:13mm;top:11mm;bottom:11mm;border:.6mm solid #7a1f3d;border-radius:4mm;font-family:Arial,Helvetica,sans-serif;font-size:9.6pt;color:#000;display:flex;flex-direction:column;overflow:hidden}
 .hf-top{display:flex;align-items:center;gap:6mm;padding:2.2mm 5mm;border-bottom:.4mm solid #7a1f3d}
-.hf-logo{font-size:30pt;letter-spacing:.8mm;color:#7a1f3d;font-weight:400;line-height:1}
-.hf-inst{flex:1;border:.3mm solid #999;border-radius:2mm;padding:1.4mm 3mm;font-size:6.8pt;line-height:1.35}
-.hf-end{text-align:center;font-size:9.5pt;color:#333;padding:1.4mm;border-bottom:.4mm solid #7a1f3d;line-height:1.35}
+.hf-lg{flex:0 0 46mm;height:24mm;display:flex;align-items:center}.hf-lg.r{justify-content:flex-end}
+.hf-lg img{max-height:24mm;max-width:46mm;object-fit:contain}
+.hf-hosp{flex:1;text-align:center;font-size:11pt;font-weight:700;color:#7a1f3d;line-height:1.35}
 .hf-tit{background:#7a1f3d;color:#fff;text-align:center;font-weight:700;font-size:13.5pt;padding:1.4mm;letter-spacing:.3mm}
 .hf-sec{border-bottom:.4mm solid #7a1f3d;padding:1.2mm 4mm}
 .hf-sec h4{margin:.6mm 0 1mm;font-size:10pt;font-weight:700}
@@ -8970,6 +8978,28 @@ table.hf-t tr:last-child td{border-bottom:none}
 .hf-sig .ln{border-bottom:.3mm solid #000;min-height:12mm;display:flex;align-items:flex-end;justify-content:center;font-weight:700;font-size:9pt;padding-bottom:.6mm}
 .hf-cod{position:absolute;right:15mm;top:4.2mm;font-size:7.5pt;color:#555;font-family:Arial,Helvetica,sans-serif}
 `;
+function hemoLogoSis(){ return (!HMS.souHemo&&typeof SHARED!=="undefined"&&SHARED.logo)||HMS.cfg.logoSis||XA.ox; }
+function hemoEhCoord(){ return !HMS.souHemo&&EVO.on&&!!EVO.perfil&&EVO.perfil.grupo==="coord"; }
+function hemoConfig(){
+  const box=(t,src,vazio)=>el("div",{class:"hm-lgbox"},el("b",{},t),src?el("img",{src}):el("p",{class:"hint",style:"margin:0"},vazio));
+  const body=el("div");
+  const draw=()=>{ body.innerHTML="";
+    const file=el("input",{type:"file",accept:"image/*",hidden:"",onchange:()=>{ const f=file.files[0]; if(!f) return; const rd=new FileReader();
+      rd.onload=()=>{ const img=new Image(); img.onload=()=>{ const k=Math.min(1,240/img.height,700/img.width), w=Math.max(1,Math.round(img.width*k)), h=Math.max(1,Math.round(img.height*k));
+        const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,w,h); g.drawImage(img,0,0,w,h);
+        HMS.cfg.logoServ=c.toDataURL("image/png"); hemoCfgGrava({logoServ:HMS.cfg.logoServ}); draw(); };
+        img.onerror=()=>alert("Não foi possível ler essa imagem. Use PNG ou JPG."); img.src=rd.result; };
+      rd.readAsDataURL(f); file.value=""; }});
+    body.append(el("p",{class:"hint"},"As duas logos saem no topo da ficha de solicitação de transfusão: à esquerda a logo do sistema, à direita a do serviço de hemoterapia. Só coordenadores alteram."),
+      el("div",{class:"hm-lgs"},box("Logo do sistema (esquerda)",hemoLogoSis(),""),box("Logo do serviço de hemoterapia (direita)",HMS.cfg.logoServ,"Nenhuma logo enviada.")),
+      el("p",{class:"hint"},"A logo do sistema é a mesma do botão “Logo” do menu inicial."),
+      el("div",{style:"display:flex;gap:10px;flex-wrap:wrap"},file,
+        el("button",{class:"btn primary",type:"button",onclick:()=>file.click()},HMS.cfg.logoServ?"Trocar logo do serviço":"Enviar logo do serviço"),
+        HMS.cfg.logoServ?el("button",{class:"btn danger",type:"button",onclick:()=>{ if(confirm("Remover a logo do serviço de hemoterapia?")){ HMS.cfg.logoServ=""; hemoCfgGrava({logoServ:""}); draw(); } }},"Remover"):null));
+  };
+  draw(); openModal("Configurações da transfusão",body);
+}
+function hemoCfgGrava(d){ if(!window.FB||!FB.hemoCfgSet){ toast("Sem conexão com o servidor"); return; } FB.hemoCfgSet(d).then(()=>toast("Configuração salva")).catch(e=>alert("Não foi possível salvar ("+((e&&e.code)||"erro")+").")); }
 function hemoCx(on){ return `<span class="cx">${on?"X":"&nbsp;"}</span>`; }
 function hemoFichaHtml(r,via,nVias){
   const f=r.f, p=r.pac, e=s=>esc(s||"");
@@ -8987,13 +9017,13 @@ function hemoFichaHtml(r,via,nVias){
     +`<div class="hf-r" style="margin:1.2mm 0">${hemoCx(f.espOn&&f.espOutroOn)}<b>OUTROS:</b><span class="hf-l">${f.espOn&&f.espOutroOn?e(f.espOutro):""}</span></div>`;
   const quando=new Date(r.ts||Date.now());
   return `<section class="xs xs-port"><div class="hf-cod">Pedido nº ${esc(hemoCod(r))}${nVias>1?" · "+via+"ª via":""}</div><div class="hf">`
-   +`<div class="hf-top"><div class="hf-logo">INGOH</div><div class="hf-inst">INGOH – INSTITUTO GOIANO DE ONCOLOGIA E HEMATOLOGIA S/S LTDA<br>Registro: 77<br>Diretor Técnico-Médico: Edmo Dias Pinheiro<br>MÉDICO: CRM-GO 1498<br>Hematologista: RQE-GO 3</div></div>`
-   +`<div class="hf-end">Rua 87, Nº 598 - Setor Sul - CEP 74093-300 - Goiânia / GO<br>CAT: (62) 3226-0200 / www.ingoh.com.br / ingoh@ingoh.com.br</div>`
+   +`<div class="hf-top"><div class="hf-lg"><img src="${hemoLogoSis()}" alt=""></div><div class="hf-hosp">${esc(HEMO_HOSP.replace(" — ","\n")).replace("\n","<br>")}</div><div class="hf-lg r">${HMS.cfg.logoServ?`<img src="${HMS.cfg.logoServ}" alt="">`:""}</div></div>`
    +`<div class="hf-tit">SOLICITAÇÃO DE TRANSFUSÃO</div>`
    +`<div class="hf-sec">`
    +`<div class="hf-r"><b>PACIENTE:</b><span class="hf-l">${e(p.nome)}</span></div>`
    +`<div class="hf-r"><b>SEXO:</b><span class="hf-l" style="flex:.7">${sexo}</span><span class="hf-sp"></span><b>DATA DE NASCIMENTO:</b><span class="hf-l" style="flex:.9">${dn[0]?dn.join(" / "):""}</span><span class="hf-sp"></span><b>PESO:</b><span class="hf-l" style="flex:.5">${p.peso?e(p.peso)+" kg":""}</span></div>`
-   +`<div class="hf-r"><b>PRONTUÁRIO:</b><span class="hf-l" style="flex:.8">${e(p.pront||p.nint)}</span><span class="hf-sp"></span><b>LEITO:</b><span class="hf-l" style="flex:.6">${e(r.leitoTxt)}</span><span class="hf-sp"></span><b>HOSPITAL:</b><span class="hf-l" style="flex:2.2">${esc(HEMO_HOSP)}</span></div>`
+   +`<div class="hf-r"><b>PRONTUÁRIO:</b><span class="hf-l" style="flex:.8">${e(p.pront||p.nint)}</span><span class="hf-sp"></span><b>LEITO:</b><span class="hf-l" style="flex:.6">${e(r.leitoTxt)}</span></div>`
+   +`<div class="hf-r"><b>HOSPITAL:</b><span class="hf-l">${esc(HEMO_HOSP)}</span></div>`
    +`<div class="hf-r" style="align-items:flex-start"><b>INDICAÇÃO CLÍNICA:</b><span class="hf-l w">${e((r.diag||[]).join("; "))}</span></div>`
    +`<div class="hf-r">${hemoCx(f.onco)}<span>PACIENTE ONCOLÓGICO</span><span style="flex:1"></span><span>ANTECEDENTE TRANSFUSIONAL: ${sn(f.antec)}</span></div>`
    +`<div class="hf-r"><b>EXAMES: Hb</b><span class="hf-l" style="flex:.6">${e(f.hb)}</span><span>g/dl</span><span class="hf-sp"></span><b>Ht</b><span class="hf-l" style="flex:.6">${e(f.ht)}</span><span>%</span><span class="hf-sp"></span><b>PLQ</b><span class="hf-l" style="flex:.8">${e(f.plq)}</span><span>/mm3</span></div>`
@@ -9027,14 +9057,17 @@ function hemoAplica(chs){
   });
   HMS.ok=true; HMS.erro="";
   const pr=HMS.primeira; HMS.primeira=false;
-  if(HMS.souHemo){ if(novos.length) hemoSom(novos.some(r=>r.f&&r.f.tipo==="ext")?3:2); }
-  else if(pr) hemoVistoInicial();
+  if(pr) hemoVistoInicial();
+  if(HMS.souHemo){ const L=hemoNaoVistos(), nv=L.filter(r=>HMS.avisados[r.id]!==r.stEm); L.forEach(r=>{ HMS.avisados[r.id]=r.stEm; });
+    if(nv.length&&!pr) hemoSom(nv.some(r=>r.f&&r.f.tipo==="ext"||r.st==="transfundido")?3:2); }
   hemoAvisos();
   if(view==="hemo"){ if(editingNow()) needRender=true; else renderHemo(); }
   else if(view==="hub"&&!document.querySelector(".overlay")) renderHub();
 }
 function hemoOuvir(){
   if(!window.FB||!FB.hemoListen) return;
+  if(FB.hemoCfgListen) FB.hemoCfgListen(c=>{ HMS.cfg=Object.assign({logoServ:"",logoSis:""},c||{});
+    if(!HMS.souHemo&&SHARED.logo&&HMS.cfg.logoSis!==SHARED.logo) FB.hemoCfgSet({logoSis:SHARED.logo}).catch(()=>{}); },e=>console.warn("hemo config",e));
   FB.hemoListen(hemoAplica,e=>{ console.error("Hemoterapia",e); HMS.erro=e&&e.code==="permission-denied"?"sem permissão (regras do Firebase)":"sem conexão"; if(view==="hemo") renderHemo(); });
 }
 /* alteração de um pedido: sempre por transação (o que a hemoterapia e a UTI fazem ao mesmo tempo não se perde) */
@@ -9056,19 +9089,21 @@ function hemoTransfundido(r){
   const ini=el("input",{class:"txt",type:"datetime-local",value:agora}), fim=el("input",{class:"txt",type:"datetime-local",value:""});
   const reac=[""]; const sn=el("span",{class:"hm-sn"});
   const drawSn=()=>{ sn.innerHTML=""; [["N","Não"],["S","Sim"]].forEach(([k,l])=>sn.append(hemoTog(l,reac[0]===k,()=>{ reac[0]=k; drawSn(); }))); }; drawSn();
-  const obs=el("input",{class:"txt",type:"text",placeholder:"Observação (opcional): nº das bolsas, intercorrências…"});
+  const bol=el("input",{class:"txt",type:"text",placeholder:"Ex.: 2601234, 2601235"});
+  const obs=el("input",{class:"txt",type:"text",placeholder:"Observação (opcional): intercorrências…"});
   const fl=(l,n)=>el("div",{style:"margin-bottom:10px"},el("label",{class:"lbl"},l),n);
   const ok=el("button",{class:"btn primary hm-big",type:"button",onclick:async()=>{
     if(!tec.value.trim()){ tec.focus(); toast("Informe o técnico"); return; }
+    if(!bol.value.trim()){ bol.focus(); toast("Informe o número da(s) bolsa(s)"); return; }
     if(!reac[0]){ toast("Informe se houve reação transfusional"); return; }
     try{ localStorage.setItem("hemo_tecnico",tec.value.trim()); }catch(e){}
-    const now=Date.now(), quem=netUser||"", tr={tecnico:tec.value.trim(),ini:ini.value,fim:fim.value,reacao:reac[0],obs:obs.value.trim(),em:now,por:quem};
-    const txt="Transfundido por "+tr.tecnico+(tr.reacao==="S"?" · COM reação transfusional":"")+(tr.obs?" · "+tr.obs:"");
+    const now=Date.now(), quem=netUser||"", tr={tecnico:tec.value.trim(),bolsas:bol.value.trim(),ini:ini.value,fim:fim.value,reacao:reac[0],obs:obs.value.trim(),em:now,por:quem};
+    const txt="Transfundido por "+tr.tecnico+" · bolsa(s) "+tr.bolsas+(tr.reacao==="S"?" · COM reação transfusional":"")+(tr.obs?" · "+tr.obs:"");
     if(await hemoMuda(r.id,cur=>({st:"transfundido",stEm:now,stPor:quem,tr,hist:(cur.hist||[]).concat({st:"transfundido",ts:now,por:quem,obs:txt})}),"Transfusão registrada")) fecha();
   }},"Confirmar transfusão");
   const body=el("div",{class:"hm-tr"},el("p",{style:"margin:0 0 10px"},el("b",{},(r.leitoTxt?r.leitoTxt+" · ":"")+(r.pac.nome||"")),el("br"),hemoResumoComp(r)),
-    fl("Técnico que realizou a transfusão",tec),el("div",{class:"hm-tr2"},fl("Início",ini),fl("Término",fim)),
-    fl("Houve reação transfusional?",sn),fl("Observação",obs),ok);
+    fl("Técnico que realizou a transfusão",tec),fl("Número da(s) bolsa(s)",bol),el("div",{class:"hm-tr2"},fl("Início",ini),fl("Término",fim)),
+    fl("Houve reação transfusional?",sn),el("p",{class:"hint",style:"margin:-4px 0 10px"},"Se marcar “Sim”, a hemoterapia recebe um alerta na hora."),fl("Observação",obs),ok);
   const fecha=openModal("Registrar transfusão",body);
 }
 function hemoMandaObs(r,obs){
@@ -9095,12 +9130,12 @@ function hemoVisto(){ try{ return JSON.parse(localStorage.getItem(HEMO_VISTO_KEY
 function hemoVistoSet(m){ try{ const lim=Date.now()-30*86400000; Object.keys(m).forEach(k=>{ if(m[k]<lim) delete m[k]; }); localStorage.setItem(HEMO_VISTO_KEY,JSON.stringify(m)); }catch(e){} }
 function hemoVistoInicial(){   /* ao abrir o sistema, avisos com mais de 12 h já não aparecem */
   const m=hemoVisto(), lim=Date.now()-12*3600000; let mud=false;
-  hemoLista().forEach(r=>{ if(r.stEm<lim&&(m[r.id]||0)<r.stEm){ m[r.id]=r.stEm; mud=true; } });
+  hemoLista().forEach(r=>{ if(r.stEm<lim&&(m[r.id]||0)<r.stEm&&r.st!=="enviado"){ m[r.id]=r.stEm; mud=true; } });
   if(mud) hemoVistoSet(m);
 }
 function hemoNaoVistos(){
-  if(HMS.souHemo) return hemoLista().filter(r=>r.st==="enviado");
   const m=hemoVisto();
+  if(HMS.souHemo) return hemoLista().filter(r=>r.st==="enviado"||(r.stPor!==HEMO_USER&&r.stEm>(m[r.id]||0)&&(r.st==="cancelado"||(r.st==="transfundido"&&r.tr&&r.tr.reacao==="S"))));
   return hemoLista().filter(r=>r.stPor===HEMO_USER&&r.stEm>(m[r.id]||0));
 }
 function hemoCiente(ids){ const m=hemoVisto(); ids.forEach(id=>{ const r=HMS.docs[id]; if(r) m[id]=r.stEm; }); hemoVistoSet(m); hemoAvisos(); }
@@ -9112,21 +9147,24 @@ function hemoAvisos(){
   if(!L.length){ if(box) box.remove(); return; }
   if(!box){ box=el("div",{id:"hmPop",class:"hm-pop",role:"alert"}); document.body.append(box); }
   box.innerHTML="";
-  box.append(el("div",{class:"hm-pop-h"},el("span",{"aria-hidden":"true"},"🩸 "),HMS.souHemo?(L.length>1?L.length+" pedidos novos de transfusão":"Pedido novo de transfusão"):"Hemoterapia: andamento dos pedidos"));
+  const soNovos=L.every(r=>r.st==="enviado");
+  box.append(el("div",{class:"hm-pop-h"},el("span",{"aria-hidden":"true"},"🩸 "),HMS.souHemo?(soNovos?(L.length>1?L.length+" pedidos novos de transfusão":"Pedido novo de transfusão"):"Avisos da UTI"):"Hemoterapia: andamento dos pedidos"));
   L.slice(0,5).forEach(r=>{
-    const it=el("div",{class:"hm-pop-it"+(r.f&&r.f.tipo==="ext"?" ext":"")},
-      el("div",{},el("b",{},(r.leitoTxt?r.leitoTxt+" · ":"")+(r.pac.nome||"Sem nome")),
+    const reac=r.st==="transfundido"&&r.tr&&r.tr.reacao==="S", canc=r.st==="cancelado";
+    const it=el("div",{class:"hm-pop-it"+(r.f&&r.f.tipo==="ext"&&r.st==="enviado"||reac?" ext":"")},
+      el("div",{},HMS.souHemo&&reac?el("div",{class:"hm-pop-tag"},"REAÇÃO TRANSFUSIONAL"):HMS.souHemo&&canc?el("div",{class:"hm-pop-tag",style:"background:#555"},"CANCELADO PELA UTI"):null,el("b",{},(r.leitoTxt?r.leitoTxt+" · ":"")+(r.pac.nome||"Sem nome")),
         el("div",{class:"hm-pop-c"},hemoResumoComp(r)),
         el("div",{class:"hm-pop-s"},HMS.souHemo?(hemoTipoLabel(r.f.tipo)||"Tipo não informado")+" · enviado "+hemoQuando(r.ts):[el("span",{class:"hm-st "+r.st},hemoStLabel(r.st))," "+hemoQuando(r.stEm)]),
-        r.obs&&!HMS.souHemo?el("div",{class:"hm-pop-o"},"“"+r.obs+"”"):null),
+        r.obs&&!HMS.souHemo?el("div",{class:"hm-pop-o"},"“"+r.obs+"”"):null,
+        HMS.souHemo&&(reac||canc)?el("div",{class:"hm-pop-o"},reac?"Registrado por "+r.tr.tecnico+(r.tr.bolsas?" · bolsa(s) "+r.tr.bolsas:"")+(r.tr.obs?" · "+r.tr.obs:""):"Motivo: "+(r.obs||"—")):null),
       el("div",{class:"hm-pop-b"},
-        HMS.souHemo?el("button",{class:"btn small primary",type:"button",onclick:()=>hemoMudaSt(r,"recebido")},"Recebido"):
+        HMS.souHemo&&r.st==="enviado"?el("button",{class:"btn small primary",type:"button",onclick:()=>hemoMudaSt(r,"recebido")},"Recebido"):
           el("button",{class:"btn small primary",type:"button",onclick:()=>hemoCiente([r.id])},"Ciente"),
-        el("button",{class:"btn small",type:"button",onclick:()=>{ if(!HMS.souHemo){ hemoCiente([r.id]); if(view!=="hemo") showView("hemo"); } hemoDetalhe(r.id); }},"Abrir")));
+        el("button",{class:"btn small",type:"button",onclick:()=>{ if(!HMS.souHemo||r.st!=="enviado"){ hemoCiente([r.id]); if(view!=="hemo") showView("hemo"); } hemoDetalhe(r.id); }},"Abrir")));
     box.append(it);
   });
   if(L.length>5) box.append(el("div",{class:"hint",style:"margin:4px 0 0"},"e mais "+(L.length-5)+"…"));
-  if(!HMS.souHemo&&L.length>1) box.append(el("button",{class:"btn small",type:"button",style:"margin-top:6px",onclick:()=>hemoCiente(L.map(r=>r.id))},"Ciente de todos"));
+  if(L.filter(r=>r.st!=="enviado").length>1) box.append(el("button",{class:"btn small",type:"button",style:"margin-top:6px",onclick:()=>hemoCiente(L.map(r=>r.id))},"Ciente de todos"));
 }
 let hemoAudio=null;
 function hemoSom(n){
@@ -9152,11 +9190,14 @@ function renderHemo(){
     root.append(el("header",{class:"top"},
       el("button",{class:"btn",type:"button",onclick:()=>{ if(form&&!VOLTA){ HMS.tab="lista"; renderHemo(); } else { if(form) HMS.tab="lista"; voltar(); } }},form&&!VOLTA?"← Pedidos":(VOLTA?(VOLTA_EVO?"← Evolução":"← Passômetro"):"← Menu")),
       el("h1",{},"Solicitação de transfusão"),el("div",{class:"spacer"}),msg,
+      hemoEhCoord()&&!form?el("button",{class:"btn",type:"button",onclick:hemoConfig},"Configurações"):null,
       hemoPodePedir()&&!form?el("button",{class:"btn primary",type:"button",onclick:()=>{ if(!HMS.draft) HMS.draft=hemoNovo(); HMS.tab="form"; renderHemo(); }},HMS.draft?"Continuar pedido":"Novo pedido"):null));
     mirrorMsg();
   }
   const wrap=el("div",{class:"cwrap"}), inner=el("div",{class:"cinner"}); wrap.append(inner); root.append(wrap);
   if(HMS.erro) inner.append(el("div",{class:"warn",style:"margin-bottom:12px"},"⚠ Pedidos de transfusão: "+HMS.erro+"."));
+  if(HMS.souHemo){ const ex=hemoLista().filter(r=>r.st==="enviado"&&r.f&&r.f.tipo==="ext");
+    if(ex.length) inner.append(el("div",{class:"hm-ext-banner",role:"alert"},"⚠ EXTREMA URGÊNCIA aguardando “Recebido”: "+ex.map(r=>(r.leitoTxt||"")+" · "+(r.pac.nome||"")).join("; "))); }
   if(form) hemoForm(inner); else hemoListaView(inner);
   wrap.scrollTop=st;
 }
@@ -9236,7 +9277,7 @@ function hemoDetalhe(id,fallback){
         el("p",{class:"hint",style:"margin:6px 0 0"},"Cada mudança aparece como aviso na tela dos médicos e da enfermagem da UTI."));
     }
     if(ativo&&!HMS.souHemo&&r.st==="liberado") hist.append(el("div",{class:"hm-acts"},el("button",{class:"btn primary hm-big",type:"button",onclick:()=>hemoTransfundido(r)},"Marcar como transfundido")));
-    if(r.tr) hist.append(el("div",{class:"hm-obs",style:"margin-top:8px"},"Transfusão: "+r.tr.tecnico+(r.tr.ini?" · início "+r.tr.ini.replace("T"," "):"")+(r.tr.fim?" · término "+r.tr.fim.replace("T"," "):"")+" · reação: "+(r.tr.reacao==="S"?"SIM":"não")));
+    if(r.tr) hist.append(el("div",{class:"hm-obs",style:"margin-top:8px"},"Transfusão: "+r.tr.tecnico+(r.tr.bolsas?" · bolsa(s) "+r.tr.bolsas:"")+(r.tr.ini?" · início "+r.tr.ini.replace("T"," "):"")+(r.tr.fim?" · término "+r.tr.fim.replace("T"," "):"")+" · reação: "+(r.tr.reacao==="S"?"SIM":"não")));
     if(ativo&&!HMS.souHemo&&hemoPodePedir()&&r.st!=="cancelado"&&r.st!=="transfundido"){
       hist.append(el("div",{class:"hm-acts"},el("button",{class:"btn danger",type:"button",onclick:()=>{ const m=prompt("Cancelar este pedido? Escreva o motivo (aparece para a hemoterapia):",""); if(m===null) return; hemoMudaSt(r,"cancelado",m.trim()||"Cancelado pela UTI"); }},"Cancelar pedido")));
     }
@@ -9407,7 +9448,8 @@ function hemoBoot(){
   ["#hub","#app","#pocusApp","#examApp","#culApp","#parApp","#evoApp"].forEach(q=>{ const x=$(q); if(x) x.hidden=true; });
   $("#hemoApp").hidden=false;
   hemoOuvir(); renderHemo();
-  setInterval(()=>{ if(hemoNaoVistos().length) hemoSom(hemoNaoVistos().some(r=>r.f&&r.f.tipo==="ext")?3:2); },60000);
+  let tk=0; setInterval(()=>{ tk++; const L=hemoNaoVistos(), ext=L.some(r=>r.st==="enviado"&&r.f&&r.f.tipo==="ext");   /* extrema urgência: a cada 20 s; o resto: a cada 1 min */
+    if(ext) hemoSom(3); else if(L.length&&tk%3===0) hemoSom(2); },20000);
   setInterval(()=>{ if(needRender&&!editingNow()){ needRender=false; renderHemo(); } },3000);
 }
 
