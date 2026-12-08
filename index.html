@@ -619,8 +619,15 @@ html.noite .hub-card,html.noite .hub-sm,html.noite .modal,html.noite .bv-card,ht
 .ev-sign{background:#f6f9f8;border:1px solid #e1e8e6;border-radius:8px;padding:10px 12px;font-size:14px}
 .ev-empty{color:var(--muted);padding:30px 0;text-align:center}
 #evoApp main{position:relative}
-#evoApp.gv-on section.editor{padding-right:100px}
-@media (min-width:1500px){#evoApp.gv-open section.editor{padding-right:556px}}
+/* a barra de atalhos fica à direita, fora da área que rola: a barra de rolagem do editor aparece ao lado dela (antes ficava coberta) */
+#evoApp.gv-on section.editor{margin-right:78px;padding-right:22px}
+@media (min-width:1500px){#evoApp.gv-open section.editor{padding-right:478px}}
+/* nome do paciente sempre visível no topo, mesmo rolando a tela */
+.ev-phead{position:sticky;top:-20px;z-index:7;background:var(--bg);margin:-20px 0 12px;padding:14px 0 8px;border-bottom:1px solid var(--line)}
+.ev-phead .bed-title{margin-bottom:0}
+#evoApp select.txt{max-width:100%}   /* listas longas (ex.: pupilas) não passam da coluna */
+.ev-phead ~ .ev-volta{top:62px}
+@media (max-width:700px){.ev-phead{top:-10px;margin-top:-10px;padding-top:8px}.ev-phead .bed-title h2{font-size:19px}}
 .ev-rail{position:absolute;right:0;top:0;bottom:0;width:78px;background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:14px;z-index:6}
 .ev-rail button{width:66px;border:0;background:none;border-radius:10px;padding:9px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--muted);position:relative;cursor:pointer}
 .ev-rail button:hover{background:#f3f7f6;color:var(--ink)}
@@ -5284,6 +5291,20 @@ function evoNintsConhecidos(pid){
   evoAltasTodas().forEach(x=>{ if(x.pid===pid||vis.has(x.pid)||!x.nint) return; out.push({pid:x.pid,nint:String(x.nint).trim(),nome:x.nome||"",adm:x.admissao||""}); });
   return out;
 }
+/* data de admissão na UTI da internação "pid" (internado agora ou com alta) */
+function evoAdmDePid(pid){
+  if(!pid) return "";
+  const b=SV.med.beds.find(x=>bedHasPatient(x)&&pacOf(x.id).pid===pid); if(b) return pacOf(b.id).admissao||"";
+  const a=evoAltasTodas().find(x=>x.pid===pid); return a&&a.admissao||"";
+}
+/* admissões vizinhas na ordem de chegada: a última antes desta e a primeira depois (o nº de internação acompanha essa ordem) */
+function evoNintVizinhos(pid){
+  const adm=evoAdmDePid(pid)||todayISO(), L=evoNintsConhecidos(pid).filter(x=>evoNintFmt(x.nint)&&x.adm);
+  const antes=L.filter(x=>x.adm<adm).sort((a,z)=>String(z.adm).localeCompare(String(a.adm))||Number(z.nint)-Number(a.nint))[0]||null;
+  const depois=evoAdmDePid(pid)?L.filter(x=>x.adm>adm).sort((a,z)=>String(a.adm).localeCompare(String(z.adm))||Number(a.nint)-Number(z.nint))[0]||null:null;
+  return {antes,depois};
+}
+function evoNintRef(x){ return "nº "+x.nint+" — "+(x.nome||"sem nome")+(x.adm?", admissão "+fmtDate(x.adm,true):""); }
 /* confere o número: devolve "" se está bom, ou o motivo do alerta */
 function evoNintProblema(v,pid,pront){
   v=String(v||"").trim(); if(!v) return "";
@@ -5291,6 +5312,9 @@ function evoNintProblema(v,pid,pront){
   if(pront&&String(pront).replace(/\D/g,"")===v) return "O número digitado é igual ao do prontuário deste paciente.";
   const L=evoNintsConhecidos(pid), dup=L.find(x=>x.nint===v);
   if(dup) return "O nº "+v+" já está registrado para outro paciente: "+(dup.nome||"sem nome")+".";
+  const vz=evoNintVizinhos(pid);
+  if(vz.antes&&Number(v)<=Number(vz.antes.nint)) return "O nº "+v+" não segue a ordem das admissões: a admissão anterior tem "+evoNintRef(vz.antes)+". O desta internação deve ser maior.";
+  if(vz.depois&&Number(v)>=Number(vz.depois.nint)) return "O nº "+v+" não segue a ordem das admissões: a admissão seguinte tem "+evoNintRef(vz.depois)+". O desta internação deve ser menor.";
   const lim=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
   const rec=L.filter(x=>evoNintFmt(x.nint)&&(!x.adm||x.adm>=lim)).map(x=>Number(x.nint));
   if(rec.length>=5){
@@ -5299,25 +5323,48 @@ function evoNintProblema(v,pid,pront){
   }
   return "";
 }
-/* bloqueia o número fora do padrão: só aceita com dupla confirmação */
-function evoNintConfirma(v,pid,pront){
-  const prob=evoNintProblema(v,pid,pront); if(!prob) return true;
-  if(!confirm("⚠ "+EVO_NINT_ALERTA+"\n\n"+prob+"\n\nOK = o número está correto, manter assim\nCancelar = corrigir")) return false;
-  return confirm("⚠ "+EVO_NINT_ALERTA+"\n\nSegunda confirmação: “"+String(v).trim()+"” é mesmo o NÚMERO DE INTERNAÇÃO (e não o prontuário ou outro código)?\n\nOK = confirmo\nCancelar = corrigir");
+/* print da tela do sistema do hospital mostrando onde fica o nº de internação (Configurações da evolução → Nº de internação) */
+function evoNintImg(){ const D=evoData("cfgevo:protocolos"); return D&&typeof D.nintImg==="string"?D.nintImg:""; }
+function evoNintImgEl(){ const im=evoNintImg(); return im?el("div",{style:"margin-top:12px"},el("div",{style:"font-weight:700;margin-bottom:6px"},"Onde encontrar o nº de internação no sistema:"),
+  el("img",{src:im,alt:"Print da tela do sistema mostrando onde fica o nº de internação",style:"max-width:100%;max-height:52vh;border:1px solid var(--line);border-radius:8px;display:block"})):null; }
+/* número fora do padrão: um aviso só, pedindo confirmação (com o print de onde encontrar o número) */
+function evoNintAviso(v,prob,onOk,onCorrige){
+  if(document.getElementById("nintAviso")) return;     /* já está aberto */
+  const ov=el("div",{class:"overlay",id:"nintAviso",style:"z-index:120"}), fim=f=>{ ov.remove(); document.removeEventListener("keydown",esc,true); f&&f(); };
+  const esc=e=>{ if(e.key==="Escape"){ e.preventDefault(); fim(onCorrige); } };
+  const ok=el("button",{class:"btn",type:"button",onclick:()=>fim(onOk)},"Confirmo: “"+String(v).trim()+"” é o nº de internação");
+  const corr=el("button",{class:"btn primary",type:"button",onclick:()=>fim(onCorrige)},"Corrigir o número");
+  ov.append(el("div",{class:"modal",role:"alertdialog","aria-label":EVO_NINT_ALERTA,style:"max-width:760px"},
+    el("header",{style:"background:#fff1f0"},el("h3",{style:"color:var(--danger)"},"⚠ "+EVO_NINT_ALERTA)),
+    el("div",{class:"body"},el("p",{style:"font-size:15px;margin:0 0 8px"},prob),
+      el("p",{class:"hint",style:"margin:0"},"Confira no sistema do hospital. Se o número estiver certo, basta confirmar."),
+      evoNintImgEl(),
+      el("div",{style:"display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px"},ok,corr))));
+  document.body.append(ov); document.addEventListener("keydown",esc,true); setTimeout(()=>corr.focus(),0);
 }
+function evoNintOnde(){ const im=evoNintImgEl(); if(!im) return; const ov=el("div",{class:"overlay",style:"z-index:120",onmousedown:e=>{ if(e.target===ov) ov.remove(); }});
+  ov.append(el("div",{class:"modal",style:"max-width:820px"},el("header",{},el("h3",{},"Nº de internação"),el("button",{class:"btn",type:"button",onclick:()=>ov.remove()},"Fechar")),el("div",{class:"body"},im))); document.body.append(ov); }
 /* campo do nº de internação: grava só ao sair do campo, depois de conferido */
-function evoNintCampo(get,set,pid,pront){
+function evoNintCampo(get,set,pid,pront,conf){
   const i=el("input",{class:"txt",value:get()||"",inputmode:"numeric",maxlength:"12",autocomplete:"off",placeholder:"5 dígitos (não é o prontuário)"});
-  const av=el("div",{class:"ev-warn"});
-  const dica=()=>{ const v=i.value.trim(); av.textContent=v&&(/\D/.test(v)||v.length>5)?"⚠ Só os 5 dígitos do nº de internação (não é o prontuário).":""; };
+  const av=el("div",{class:"ev-warn"}), ref=el("div",{class:"hint",style:"margin:3px 0 0"});
+  const dica=()=>{ const v=i.value.trim(); av.innerHTML="";
+    av.append(v&&(/\D/.test(v)||v.length>5)?"⚠ Só os 5 dígitos do nº de internação (não é o prontuário).":"");
+    /* número já gravado fora da ordem, ainda sem confirmação: confirma aqui, sem redigitar */
+    const g=get()||"", prob=g&&v===g&&conf&&conf()!==g?evoNintProblema(g,pid(),pront()):"";
+    if(prob) av.append("⚠ Conferir: "+prob+" ",el("button",{class:"btn small",type:"button",onclick:()=>evoNintAviso(g,prob,()=>{ set(g,true); dica(); },()=>{ i.focus(); i.select(); })},"Conferir agora"));
+    const vz=evoNintVizinhos(pid()); ref.innerHTML="";
+    if(vz.antes) ref.append("Admissão anterior: "+evoNintRef(vz.antes)+". O desta internação vem depois.");
+    if(evoNintImg()) ref.append(" ",el("button",{class:"btn small",type:"button",onclick:evoNintOnde},"Onde encontrar?")); };
   i.addEventListener("input",dica);
   i.addEventListener("change",()=>{
     const v=i.value.trim(), ant=get()||"";
     if(v===ant){ dica(); return; }
-    if(v&&!evoNintConfirma(v,pid(),pront())){ i.value=ant; dica(); setTimeout(()=>{ i.focus(); i.select(); },0); return; }
-    set(v,!!v&&!!evoNintProblema(v,pid(),pront())); dica();
+    const prob=v?evoNintProblema(v,pid(),pront()):"";
+    if(prob){ evoNintAviso(v,prob,()=>{ set(v,true); dica(); },()=>{ i.value=ant; dica(); setTimeout(()=>{ i.focus(); i.select(); },0); }); return; }
+    set(v,false); dica();
   });
-  dica(); return el("div",{},i,av);
+  dica(); return el("div",{},i,av,ref);
 }
 /* número que ficou fora do padrão sem a dupla confirmação (ex.: digitado antes desta conferência) */
 function evoNintPend(c,pid){ return !!(c&&c.nint&&c.nintConf!==c.nint&&evoNintProblema(c.nint,pid,c.pront)); }
@@ -6143,6 +6190,22 @@ function evoDiaTravada(id,n){
   const pre=atual.slice(0,atual.lastIndexOf(":",atual.lastIndexOf(":")-1)+1);
   return n.startsWith(pre)&&n<atual&&EVO.destrava!==n;
 }
+/* dias sem evacuar contados sozinhos: a partir da última folha anterior que registrou as evacuações.
+   Evacuou nela → dias desde aquela data (mínimo 1); não evacuou (com nº de dias) → aqueles dias + os dias passados desde ela. */
+function evoEvacConta(id,n,d){
+  const L=evoDiaLista(id).filter(x=>x<n), dd=(a,b)=>Math.round((Date.parse(a+"T12:00:00")-Date.parse(b+"T12:00:00"))/864e5);
+  if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(String(d.data||""))) return null;
+  for(let i=L.length-1;i>=0;i--){
+    const pv=EVO_DOCS[L[i]], ps=pv&&pv.sv||{}, ev=ps.evac||"";
+    if(!ev||!pv.data) continue;
+    const df=Math.max(0,dd(d.data,pv.data)), rot=evoDiaRotulo(L[i]);
+    if(ev==="sim") return {dias:Math.max(1,df),rot,txt:"evacuou"};
+    const nd=String(ps.evacDias||"").trim();
+    if(ev==="nao"&&/^\d+$/.test(nd)) return {dias:Number(nd)+df,rot,txt:nd+(nd==="1"?" dia":" dias")+" sem evacuar"};
+    /* "não" sem o nº de dias: segue procurando nas folhas mais antigas */
+  }
+  return null;
+}
 function evoDiaAnterior(id,n){ const L=evoDiaLista(id), i=L.indexOf(n); return i>0?EVO_DOCS[L[i-1]]:(i<0&&L.length?EVO_DOCS[L[L.length-1]]:null); }
 function evoDiaCriar(id,t){
   const n=evoDiaPart(id,t); if(!n) return null;
@@ -6305,8 +6368,16 @@ function evoDiaEditor(id){
       el("div",{},lab(`Diurese ${horas}h (mL)`),tx2("diu",horas===24?"1850":"900")),el("div",{},lab(`mL/kg/h (÷ ${horas}h)`),dOut),el("div",{},lab("BH (mL)"),txt(sv,"bh","+640")),
       el("div",{},lab("Evacuações"),seg(sv,"evac",[["sim","Sim"],["nao","Não"]]),
         sv.evac==="sim"?el("div",{style:"margin-top:6px"},txt(sv,"evacTxt","Ex.: 1×, pastosa")):null,
-        sv.evac==="nao"?el("div",{style:"margin-top:6px"},txt(sv,"evacDias","Dias sem evacuar",{inputmode:"numeric","aria-label":"Dias sem evacuar"}),
-          (()=>{ const pv=evoDiaAnterior(id,n), ps=pv&&pv.sv||{}; return ps.evac==="nao"&&ps.evacDias?el("div",{class:"hint",style:"margin:2px 0 0"},"Na folha anterior: "+ps.evacDias+(String(ps.evacDias).trim()==="1"?" dia":" dias")):null; })(),
+        sv.evac==="nao"?el("div",{style:"margin-top:6px"},(()=>{
+            /* contagem automática: preenche sozinha e acompanha as folhas anteriores, até alguém digitar outro número */
+            const ct=evoEvacConta(id,n,d), vazio=!String(sv.evacDias||"").trim();
+            if(ct&&!d.impresso&&!trava&&(sv.evacAuto||vazio)&&String(sv.evacDias||"")!==String(ct.dias)){ sv.evacDias=String(ct.dias); sv.evacAuto=true; setTimeout(()=>evoDocSave(d),0); }
+            const i=el("input",{class:"txt",value:sv.evacDias||"",placeholder:"Dias sem evacuar",inputmode:"numeric","aria-label":"Dias sem evacuar"});
+            i.addEventListener("input",()=>{ sv.evacDias=i.value; sv.evacAuto=false; onCh(); });
+            const auto=ct&&sv.evacAuto&&String(sv.evacDias)===String(ct.dias);
+            return el("div",{},i,ct?el("div",{class:"hint",style:"margin:2px 0 0"},auto?`Contado sozinho (${ct.rot}: ${ct.txt})`:
+                el("span",{},`Pela contagem: ${ct.dias} ${ct.dias===1?"dia":"dias"} (${ct.rot}: ${ct.txt}) `,el("button",{class:"btn small",type:"button",onclick:()=>{ sv.evacDias=String(ct.dias); sv.evacAuto=true; onRe(); }},"Usar"))):null);
+          })(),
           sv.evacTxt?el("div",{style:"margin-top:6px"},txt(sv,"evacTxt","Observação")):null):null)),
     (()=>{ const drs=evoDrenos(b,sv); sv.drenos=sv.drenos||{};
       const dp=b&&b.disp&&b.disp.dreno, doPass=s=>!!(dp&&dp.on&&((dp.sitios&&dp.sitios.length)?dp.sitios.includes(s):s==="Dreno"));
@@ -6938,7 +7009,9 @@ function evoNorm(n,v){
   const lista=Array.isArray(v.lista)?v.lista:base.lista;
   if(n==="cfgevo:drogas") lista.forEach(dr=>{   /* correção: a ampola do azul de metileno 4% é de 2 mL (80 mg), não 5 mL (200 mg) */
     const a=dr&&dr.amp; if(a&&/azul de metileno/.test(norm(dr.nome||""))&&a.un==="mg"&&Number(a.qtd)===200&&Number(a.vol)===5){ a.qtd=80; a.vol=2; } });
-  return {lista,hist:Array.isArray(v.hist)?v.hist:[]};
+  const out={lista,hist:Array.isArray(v.hist)?v.hist:[]};
+  if(n==="cfgevo:protocolos"&&typeof v.nintImg==="string"&&v.nintImg) out.nintImg=v.nintImg;   /* print de onde achar o nº de internação */
+  return out;
 }
 function evoData(n){ return EVO_D[n]||(EVO_D[n]=evoNorm(n,null)); }
 function evoPerfil(email){ const d=evoData("usr:perfis").perfis; return d[email]||EVO_PERFIS[email]||null; }
@@ -6977,7 +7050,7 @@ const EVO_TESTE_MLH=10, EVO_TESTE_KG=60;
 const EVO_CFG={tab:"dva"};
 function renderEvoCfg(root){
   const pode=evoPodeEditar();
-  const tabs=[["dva","Drogas vasoativas"],["sed","Sedação"],["prot","Protocolos de conduta"]];
+  const tabs=[["dva","Drogas vasoativas"],["sed","Sedação"],["prot","Protocolos de conduta"],["nint","Nº de internação"]];
   if(pode) tabs.push(["usr","Usuários e assinaturas"]);
   if(!tabs.some(t=>t[0]===EVO_CFG.tab)) EVO_CFG.tab="dva";
   const body=el("div",{class:"editor-inner",style:"max-width:1080px"});
@@ -6987,6 +7060,7 @@ function renderEvoCfg(root){
     el("div",{class:"ev-tabs"},tabs.map(([k,l])=>el("button",{type:"button",class:EVO_CFG.tab===k?"on":"",onclick:()=>{ EVO_CFG.tab=k; renderEvo(); }},l))));
   if(EVO_CFG.tab==="dva"||EVO_CFG.tab==="sed") evoCfgDrogas(body,EVO_CFG.tab,pode);
   else if(EVO_CFG.tab==="prot") evoCfgProt(body,pode);
+  else if(EVO_CFG.tab==="nint") evoCfgNint(body,pode);
   else evoCfgUsr(body);
   root.append(el("main",{},el("section",{class:"editor"},body)));
 }
@@ -7043,6 +7117,31 @@ function evoCfgDrogas(body,cat,pode){
     D.lista.push({id:uid(),nome:nome.trim(),cat,amp:{qtd:1,un:"mg",vol:1},dose:cat==="dva"?"mcg/kg/min":"mg/kg/h",ativa:true,dils:[_dil("Padrão",1,250)]});
     evoHist(n,`Droga nova: ${nome.trim()}`); re(); }},"+ Nova droga"));
   body.append(evoCfgHist(n));
+}
+/* print da tela do sistema do hospital: aparece no aviso do nº de internação e no botão "Onde encontrar?" */
+function evoCfgNint(body,pode){
+  const n="cfgevo:protocolos", D=evoData(n);
+  const file=el("input",{type:"file",accept:"image/*",style:"display:none"});
+  file.addEventListener("change",()=>{
+    const f=file.files&&file.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>{ const img=new Image();
+      img.onload=()=>{ let url="", q=0.8, k=Math.min(1,1400/img.width);
+        for(let t=0;t<6;t++){ const w=Math.max(1,Math.round(img.width*k)), h=Math.max(1,Math.round(img.height*k)), c=document.createElement("canvas"); c.width=w; c.height=h;
+          const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,w,h); g.drawImage(img,0,0,w,h); url=c.toDataURL("image/jpeg",q);
+          if(url.length<450000) break; q=Math.max(0.5,q-0.1); k*=0.85; }
+        if(url.length>=450000){ alert("A imagem é grande demais. Recorte só a parte da tela que mostra o número e tente de novo."); return; }
+        const tinha=!!D.nintImg; D.nintImg=url; evoHist(n,"Print do nº de internação "+(tinha?"trocado":"incluído")); save(); renderEvo(); toast("Imagem salva"); };
+      img.onerror=()=>alert("Não foi possível ler essa imagem. Use um arquivo PNG ou JPG.");
+      img.src=r.result; };
+    r.readAsDataURL(f); file.value="";
+  });
+  body.append(el("p",{class:"hint"},"Um print da tela do sistema do hospital mostrando onde fica o nº de internação. Ele aparece no aviso “"+EVO_NINT_ALERTA+"” e no botão “Onde encontrar?” embaixo do campo, no cadastro."),
+    el("div",{class:"card"},
+      D.nintImg?el("img",{src:D.nintImg,alt:"Print da tela do sistema",style:"max-width:100%;border:1px solid var(--line);border-radius:8px;display:block"}):el("p",{class:"hint",style:"margin:0"},"Nenhuma imagem cadastrada ainda."),
+      pode?el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"},file,
+        el("button",{class:"btn primary",type:"button",onclick:()=>file.click()},D.nintImg?"Trocar imagem":"Enviar imagem (print da tela)"),
+        D.nintImg?el("button",{class:"btn danger",type:"button",onclick:()=>{ if(!confirm("Remover a imagem?")) return; delete D.nintImg; evoHist(n,"Print do nº de internação removido"); save(); renderEvo(); }},"Remover"):null):null));
 }
 function evoCfgProt(body,pode){
   const n="cfgevo:protocolos", D=evoData(n), dis=pode?{}:{disabled:"disabled"}, re=()=>{ save(); renderEvo(); };
@@ -7771,9 +7870,14 @@ function evoArqImprimir(int,k){
 }
 
 /* ---- relatório de alta ---- */
-const EVO_REL_CAMPOS=[["admissao","Admissão"],["alta","Alta"],["problemas","Lista de problemas"],["comorb","Comorbidades"],["meds","Medicações de uso contínuo"],
+const EVO_REL_CAMPOS=[["admissao","Admissão"],["alta","Alta"],["problemas","Lista de problemas"],["alergias","Alergias"],["habitos","Hábitos (tabagismo e etilismo)"],["comorb","Comorbidades"],["meds","Medicações de uso contínuo"],
   ["devs","Dispositivos invasivos"],["atb","Antibióticos e culturas"],["hda","História de admissão"],["evolucao","Evolução durante a internação"],["exame","Exame físico"],
   ["imagem","Exames de imagem"],["lab","Exames laboratoriais"],["conduta","Conduta"]];
+/* tabagismo e etilismo da história social do adendo (ex.: "Tabagista: ex (40 maços-ano) · Etilista: não") */
+function evoHabitosTxt(adm){
+  const so=adm&&adm.social||{}, sn=v=>v==="sim"?"sim":v==="ex"?"ex":v==="nao"?"não":"";
+  return [so.tab?"Tabagista: "+sn(so.tab)+(so.tabTxt?" ("+so.tabTxt+")":""):"",so.eti?"Etilista: "+sn(so.eti):"",so.drogas==="sim"?"Drogas ilícitas: sim":""].filter(Boolean).join(" · ");
+}
 function evoUltimaDia(vid){ const L=evoDiaLista(vid); return L.length?EVO_DOCS[L[L.length-1]]:null; }
 function evoRelGera(vid,alta){
   const b=SV.med.beds.find(x=>x.id===vid), p=pacOf(vid), c=evoC(vid), adm=evoAdmDoc(vid,false), ult=evoUltimaDia(vid), fem=c.sexo==="F";
@@ -7783,6 +7887,8 @@ function evoRelGera(vid,alta){
   f.admissao=[p.admissao?fmtDate(p.admissao,true)+(dh?" às "+dh.slice(11,16):""):"",proc?"Procedência: "+proc:""].filter(Boolean).join(" · ");
   f.alta=evoAltaTxt(alta);
   f.problemas=[evoPOTxt(adm&&adm.cir),...(p.problemas||[])].filter(Boolean).join("\n");
+  f.alergias=c.alergias||"";
+  f.habitos=evoHabitosTxt(adm);
   f.comorb=adm?[...EVO_HPP.filter(([k])=>adm.hpp&&adm.hpp[k]).map(([,l])=>l),adm.hppOutros].filter(Boolean).join(", "):"";
   f.meds=adm&&adm.meds||"";
   const devs=devEntries(b,ref).map(x=>`${x.l}${x.sit?" "+x.sit:""}${x.data?" — desde "+fmtDate(x.data,true)+" (D"+x.d+")":""}`);
@@ -7816,8 +7922,9 @@ function evoRelHtml(vid,int){
   const b=SV.med.beds.find(x=>x.id===vid), p=pacOf(vid), c=evoC(vid), e=x=>esc(String(x==null?"":x).replace(EVO_ESPACOS," "));
   const idade=evoIdade(c.nasc), cel=(span,l,v,cls)=>`<div class="${cls||""}" style="grid-column:span ${span}"><label>${l}</label><div class="v">${e(v||"—")}</div></div>`;
   const autor=evoPerfil(d.autor)||EVO.perfil, logo=SHARED.logo?`<img src="${SHARED.logo}" alt="">`:"";
-  const sec=EVO_REL_CAMPOS.filter(([k])=>String(d.campos[k]||"").trim()&&!["admissao","alta"].includes(k)).map(([k,l])=>`<h3>${e(l)}</h3><p style="white-space:pre-wrap">${e(d.campos[k])}</p>`).join("");
-  const tags=[]; if(c.alergias) tags.push(`<span class="tag${/^nega/i.test(c.alergias)?" o":""}">${/^nega/i.test(c.alergias)?"ALERGIAS: NEGA":"ALERGIA: "+e(c.alergias.toUpperCase())}</span>`);
+  const sec=EVO_REL_CAMPOS.filter(([k])=>String(d.campos[k]||"").trim()&&!["admissao","alta","alergias"].includes(k)).map(([k,l])=>`<h3>${e(l)}</h3><p style="white-space:pre-wrap">${e(d.campos[k])}</p>`).join("");
+  const alg=d.campos.alergias!==undefined?String(d.campos.alergias||"").trim():(c.alergias||"");
+  const tags=[]; if(alg) tags.push(`<span class="tag${/^nega/i.test(alg)?" o":""}">${/^nega/i.test(alg)?"ALERGIAS: NEGA":"ALERGIA: "+e(alg.toUpperCase())}</span>`);
   return `<style>${EVO_PRINT_CSS}</style><div class="evp">
 <div class="hd"><div>${logo}</div><div class="tt"><div class="u">UNIDADE DE TERAPIA INTENSIVA – IOG</div><div class="d">EVOLUÇÃO DE ALTA DA UTI</div></div><div class="dt"></div></div>
 <div class="id">${cel(5,"Nome",p.nome,"nm")}${cel(3,"Nascimento · idade",(c.nasc?fmtDate(c.nasc,true):"")+(idade!=null?" · "+idade+" anos":""))}${cel(1,"Sexo",c.sexo)}${cel(1,"Leito",b?bedLabel(b).replace(/^Leito /,""):"")}${cel(2,...evoNintCel(c))}
@@ -7856,6 +7963,8 @@ function evoRelEditor(int,cx,salvar){
       el("p",{class:"hint"},"Ele vem preenchido com o que já está no sistema (adendo, última evolução, passômetro). Depois é só revisar e escrever a evolução durante a internação."),
       el("button",{class:"btn primary",type:"button",onclick:()=>{ int.docs[evoRelKey(int.pid)]={tipo:"rel",pid:int.pid,autor:EVO.eu,criado:Date.now(),upd:Date.now(),campos:cx.gera()}; salvar(); }},"Iniciar relatório de alta"))); return wrap; }
   const ch=()=>{ d.upd=Date.now(); salvar(true); };
+  /* relatórios iniciados antes dos campos "Alergias" e "Hábitos": completa com os dados do sistema */
+  if(!d.impresso&&(d.campos.alergias===undefined||d.campos.habitos===undefined)){ const g=cx.gera(); ["alergias","habitos"].forEach(k=>{ if(d.campos[k]===undefined) d.campos[k]=g[k]||""; }); salvar(true); }
   if(a&&a.data&&evoAltaTxt(a)!==d.campos.alta&&(!String(d.campos.alta||"").trim()||d.altaAuto)){ d.campos.alta=evoAltaTxt(a); d.altaAuto=true; salvar(true); }   /* a saída registrada completa o campo "Alta" */
   if(d.impresso) wrap.append(el("div",{class:"ev-sign",style:"margin-bottom:8px"},`Impresso em ${new Date(d.impresso).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} por ${evoQuem(d.impressoPor)}`+(d.upd>d.impresso+5000?" · editado depois da impressão":"")));
   const card=el("div",{class:"card"},el("div",{style:"display:flex;gap:10px;align-items:center;margin-bottom:6px"},el("h3",{style:"margin:0;flex:1"},"Evolução de alta da UTI"),
@@ -7884,7 +7993,7 @@ function evoArqFolha(int){
   const pid=int.pid, t=EVO.arqEd.tipo, p=int.id.pac||{}, wrap=el("div");
   const nomes={adm:"Adendo de internação",dia:"Evolução",iq:"Intercorrência"};
   wrap.append(el("button",{class:"btn small",type:"button",style:"margin-bottom:10px",onclick:()=>{ EVO.arqEd=null; EVO.arqTab="tl"; EVO.iqDraft=null; evoTopo(); renderEvo(); }},"← Linha do tempo"),
-    el("div",{class:"bed-title"},el("h2",{},p.nome||"Paciente"),el("span",{class:"ev-tag o"},"INTERNAÇÃO ENCERRADA"),el("span",{class:"hint",style:"margin-left:8px"},nomes[t])),
+    el("div",{class:"ev-phead",style:"margin-top:0"},el("div",{class:"bed-title"},el("h2",{},p.nome||"Paciente"),el("span",{class:"ev-tag o"},"INTERNAÇÃO ENCERRADA"),el("span",{class:"hint",style:"margin-left:8px"},nomes[t]))),
     el("div",{class:"ev-sign",style:"margin:0 0 12px;background:#fff6d6;border-color:#e6c25a"},"Folha de uma internação já encerrada. O que for incluído ou alterado aqui fica no prontuário desta internação e aparece na linha do tempo."));
   wrap.append(evoArqCtx(pid,vid=>t==="adm"?evoAdmEditor(vid):t==="dia"?evoDiaEditor(vid):evoIqEditor(vid))||el("p",{class:"hint"},"Não foi possível abrir a folha."));
   return wrap;
@@ -7904,8 +8013,8 @@ function evoArqEditor(){
   if(EVO.arqVolta) wrap.append(el("button",{class:"btn small",type:"button",style:"margin-bottom:10px",onclick:()=>{ EVO.arq=null; EVO.arqVolta=false; EVO.mode="arq"; evoTopo(); renderEvo(); }},"← Prontuários anteriores"));
   const salvar=re=>{ evoIntSalva(int); if(!re) renderEvo(); };
   const naoConf=!int.arquivada&&!evoSaidaConfirmada(a);
-  wrap.append(el("div",{class:"bed-title"},el("h2",{},p.nome||"Paciente"),naoConf?el("span",{class:"ev-tag o",style:"background:#d9534f;color:#fff;border-color:#d9534f"},"SAÍDA NÃO CONFIRMADA"):el("span",{class:"ev-tag o"},"INTERNAÇÃO ENCERRADA"),
-      p.nome===EVO_SEM_ID?el("button",{class:"btn small",type:"button",style:"margin-left:auto;color:var(--danger)",onclick:()=>evoDescartar(Object.assign(evoIdxDe(int),{nome:EVO_SEM_ID}))},"Descartar (só registro de teste)"):null),
+  wrap.append(el("div",{class:"ev-phead",style:EVO.arqVolta?"margin-top:0":""},el("div",{class:"bed-title"},el("h2",{},p.nome||"Paciente"),naoConf?el("span",{class:"ev-tag o",style:"background:#d9534f;color:#fff;border-color:#d9534f"},"SAÍDA NÃO CONFIRMADA"):el("span",{class:"ev-tag o"},"INTERNAÇÃO ENCERRADA"),
+      p.nome===EVO_SEM_ID?el("button",{class:"btn small",type:"button",style:"margin-left:auto;color:var(--danger)",onclick:()=>evoDescartar(Object.assign(evoIdxDe(int),{nome:EVO_SEM_ID}))},"Descartar (só registro de teste)"):null)),
     el("p",{class:"hint",style:"margin:-4px 0 10px"},[c.nasc?"Nascimento "+fmtDate(c.nasc,true):"",c.nint?"Nº internação "+c.nint:"",p.admissao?"UTI de "+fmtDate(p.admissao,true)+" a "+(a.data?fmtDate(a.data,true):"—"):"",int.id.leito?"último leito "+String(int.id.leito).replace(/^L/,"").replace(/^E/,"Extra "):"",int.arquivada?"no arquivo":"saída recente"].filter(Boolean).join(" · ")),
     el("div",{class:"ev-tabs"},...[["saida","Dados da saída"],["tl","Linha do tempo"],["rel","Relatório de alta"]].map(([k,l])=>el("button",{class:tab===k?"on":"",type:"button",onclick:()=>{ EVO.arqTab=k; evoTopo(); renderEvo(); }},l))));
   if(tab==="saida"){
@@ -7930,7 +8039,7 @@ function evoArqEditor(){
       wrap.append(el("div",{class:"card"},el("h3",{},"Identificação"),
         el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px"},
           el("div",{},el("label",{class:"lbl ev-req"},"Nº de internação"),evoNintCampo(()=>ce().nint,(v,conf)=>{ const x=ce();
-              if(v) x.nint=v; else delete x.nint; if(conf) x.nintConf=v; else delete x.nintConf; x.upd=Date.now(); x.by=EVO.eu; salvar(); },()=>pid,()=>ce().pront),
+              if(v) x.nint=v; else delete x.nint; if(conf) x.nintConf=v; else delete x.nintConf; x.upd=Date.now(); x.by=EVO.eu; salvar(); },()=>pid,()=>ce().pront,()=>ce().nintConf),
             el("small",{class:"hint",style:"display:block;margin:2px 0 0"},"5 dígitos")),
           el("div",{},el("label",{class:"lbl"},"Prontuário (opcional)"),pr)),
         el("p",{class:"hint",style:"margin:10px 0 0"},"A correção fica no prontuário desta internação e vale para a busca e para as folhas reimpressas.")));
@@ -8580,7 +8689,7 @@ function evoEditor(){
     draw(); return box;
   };
   /* cabeçalho do paciente */
-  const head=el("div");
+  const head=el("div",{class:"ev-phead"});
   const evoHeadRefresh=()=>{
     head.innerHTML="";
     const tags=[];
@@ -8649,7 +8758,7 @@ function evoEditor(){
       el("div",{},lab("Data de nascimento",true),nasc,idadeAviso),
       el("div",{},lab("Idade"),idadeOut),
       el("div",{},lab("Sexo",true),tog("sexo",[["F","Feminino"],["M","Masculino"]])),
-      el("div",{},lab("Nº de internação",true),evoNintCampo(()=>c.nint,(v,conf)=>{ evoSet(id,"nintConf",conf?v:""); evoSet(id,"nint",v); evoNavRefresh(); },()=>p.pid,()=>c.pront),
+      el("div",{},lab("Nº de internação",true),evoNintCampo(()=>c.nint,(v,conf)=>{ evoSet(id,"nintConf",conf?v:""); evoSet(id,"nint",v); evoNavRefresh(); },()=>p.pid,()=>c.pront,()=>c.nintConf),
         el("small",{class:"hint",style:"display:block;margin:2px 0 0"},"5 dígitos · obrigatório na 1ª evolução")),
       el("div",{},lab("Prontuário (opcional)"),inp("pront",{inputmode:"numeric",autocomplete:"off",placeholder:"nº do prontuário"})),
       el("div",{},lab("Convênio"),evoPlanoCampo(id)),
