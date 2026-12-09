@@ -6206,8 +6206,8 @@ function evoEvacConta(id,n,d){
   }
   return null;
 }
-/* balanço hídrico acumulado da internação: soma o BH de 24h das folhas diurnas (fechamento 07h a 07h) até a data desta folha.
-   A noturna anota só o parcial 07–19h, que já entra no fechamento da diurna seguinte: aparece à parte, sem somar duas vezes. */
+/* balanço hídrico acumulado da internação: só na folha diurna, somando o BH de 24h das diurnas (fechamento 07h a 07h)
+   até a data desta folha. A noturna (parcial 07–19h, que já entra no fechamento seguinte) não mostra nem soma o acumulado. */
 function evoBHNum(v){
   let t=String(v==null?"":v).replace(/\s|ml/gi,"").replace(/[−–—]/g,"-");
   if(/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t=t.replace(/\./g,"");
@@ -6216,22 +6216,20 @@ function evoBHNum(v){
 }
 function evoBHFmt(v){ const r=Math.round(v); return (r>0?"+":r<0?"−":"")+Math.abs(r).toLocaleString("pt-BR")+" mL"; }
 function evoBHAcum(id,n){
-  const m=String(n||"").match(/:(\d{4}-\d{2}-\d{2}):([DN])$/); if(!m) return null;
+  const m=String(n||"").match(/:(\d{4}-\d{2}-\d{2}):D$/); if(!m) return null;
   let total=0, cont=0; const dias=[], sem=[];
   evoDiaLista(id).forEach(x=>{ const mx=x.match(/:(\d{4}-\d{2}-\d{2}):D$/); if(!mx||mx[1]>m[1]) return;
     const v=evoBHNum(((EVO_DOCS[x]||{}).sv||{}).bh);
     if(v==null){ sem.push(fmtDate(mx[1])); return; }
     total+=v; cont++; dias.push({data:mx[1],v});
   });
-  const parcial=m[2]==="N"?evoBHNum(((EVO_DOCS[n]||{}).sv||{}).bh):null;
-  return {total,cont,dias,sem,noturna:m[2]==="N",parcial};
+  return {total,cont,dias,sem};
 }
 function evoBHAcumTxt(a){
   if(!a||!a.cont) return "";
   const ult=a.dias.slice(-7).map(x=>`${fmtDate(x.data)} ${evoBHFmt(x.v)}`).join(" · ");
-  return `BH acumulado da internação: ${evoBHFmt(a.total)} em ${a.cont} ${a.cont===1?"dia":"dias"}${a.noturna?" (até o fechamento das 07h)":""}`
+  return `BH acumulado da internação: ${evoBHFmt(a.total)} em ${a.cont} ${a.cont===1?"dia":"dias"}`
     +` — ${a.dias.length>7?"últimos 7 dias: ":""}${ult}`
-    +(a.noturna&&a.parcial!=null?` · parcial desta noturna ${evoBHFmt(a.parcial)} (entra no fechamento de amanhã)`:"")
     +(a.sem.length?` · diurnas sem BH: ${a.sem.join(", ")}`:"");
 }
 function evoDiaAnterior(id,n){ const L=evoDiaLista(id), i=L.indexOf(n); return i>0?EVO_DOCS[L[i-1]]:(i<0&&L.length?EVO_DOCS[L[L.length-1]]:null); }
@@ -6536,7 +6534,7 @@ function evoDiaHtml(id,n,nDatas){
   <tr><td>${sv.feb==="sim"?"Sim"+(sv.tmax?" · "+e(sv.tmax)+" °C":""):sv.feb==="nao"?"Não":"—"}</td><td>${e(sv.fc||"—")}</td><td>${e(sv.fr||"—")}</td>
   <td>${e(sv.pamin||"—")}</td><td>${e(sv.pamax||"—")}</td><td>${evoPAMtxt(sv.pamin,sv.pamax)}</td><td>${e(sv.sat?sv.sat.replace(/%?$/,"%"):"—")}</td>
   <td>${sv.hgt==="sim"?"Sim"+(sv.hgtX?" · "+e(sv.hgtX)+"×":""):sv.hgt==="nao"?"Não":"—"}</td>
-  <td>${di?e(sv.diu)+" mL"+(kg?" · "+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td>${e(sv.bh||"—")}${(()=>{ const a=evoBHAcum(id,n); return a&&a.cont?`<br><small>Acum.${a.noturna?" até 07h":""} <b>${e(evoBHFmt(a.total))}</b> (${a.cont} d)</small>`:""; })()}</td>
+  <td>${di?e(sv.diu)+" mL"+(kg?" · "+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td>${e(sv.bh||"—")}${(()=>{ const a=evoBHAcum(id,n); return a&&a.cont?`<br><small>Acum. <b>${e(evoBHFmt(a.total))}</b> (${a.cont} d)</small>`:""; })()}</td>
   <td>${evc==="sim"?"Sim"+(evcT?" · "+e(evcT):""):evc==="nao"?"Não"+(sv.evac==="nao"&&String(sv.evacDias||"").trim()?" · "+e(String(sv.evacDias).trim())+(/^\d+$/.test(String(sv.evacDias).trim())?(String(sv.evacDias).trim()==="1"?" dia":" dias"):"")+" sem evacuar":"")+(evcT?" · "+e(evcT):""):"—"}</td></tr></table>`
     +(()=>{ const pd=(prev&&prev.sv&&prev.sv.drenos)||{}, it=evoDrenos(b,sv).map(s=>{ const o=(sv.drenos||{})[s]||{}; if(!String(o.deb||"").trim()&&!String(o.asp||"").trim()) return "";
         const v=evoNum(o.deb), pv=pd[s]?evoNum(pd[s].deb):null;
