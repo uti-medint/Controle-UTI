@@ -1928,7 +1928,7 @@ function docBody(st,logoSrc){
     if(!occ(b)) return `<tr class="vago"><td class="b">${lab}</td><td colspan="${NC-1}">Vago</td></tr>`;
     n++;
     const dd=b.admissao?daysSince(b.admissao,ref):null;
-    const id=`<span class="b">${esc(b.nome)||"—"}</span>${b.idade?"<br>"+esc(b.idade)+" anos":""}${b.admissao?"<br>Adm.: "+fmtDate(b.admissao,true)+(dd>0?" · <b>D"+dd+"</b>":""):""}${b.plano?"<br>"+esc(b.plano):""}${(()=>{ const a=evoBHPass(b.id,ref); return a?`<br>BH 72h: <b>${esc(evoBHFmt(a.total))}</b>${a.sem.length?" (sem BH "+esc(a.sem.join(", "))+")":""}`:""; })()}${precHtml(b)}${(b.admissao&&b.admissao===ref)?'<span class="tag">ADMISSÃO HOJE</span>':""}${altaSelo(b)}`
+    const id=`<span class="b">${esc(b.nome)||"—"}</span>${b.idade?"<br>"+esc(b.idade)+" anos":""}${b.admissao?"<br>Adm.: "+fmtDate(b.admissao,true)+(dd>0?" · <b>D"+dd+"</b>":""):""}${b.plano?"<br>"+esc(b.plano):""}${(()=>{ const a=evoBHPass(b.id,ref); return a?`<br>BH 72h: <b>${esc(evoBHFmt(a.total))}</b>`:""; })()}${precHtml(b)}${(b.admissao&&b.admissao===ref)?'<span class="tag">ADMISSÃO HOJE</span>':""}${altaSelo(b)}`
       +(b.upd?`<div class="upd">Atualizado: ${new Date(b.upd).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</div>`:"");
     return `<tr${n%2?"":' class="z"'}><td class="b">${lab}</td><td>${id}</td>`
       +`<td>${cell([["PROBLEMAS",list(b.problemas)],["DISPOSITIVOS",dev(b)]])}</td>`
@@ -6209,7 +6209,7 @@ function evoEvacConta(id,n,d){
 }
 /* balanço hídrico acumulado das últimas 72h: só na folha diurna. Soma o BH de 24h das 3 últimas diurnas
    (fechamento 07h a 07h): a da data da folha e as dos 2 dias anteriores, sem voltar antes da 1ª diurna da internação.
-   Dia sem BH fica fora da soma e é avisado. A noturna (parcial 07–19h, que já entra no fechamento seguinte) não soma nem mostra.
+   Dia sem BH fica fora da soma e é avisado só na tela (na folha impressa sai apenas o acumulado). A noturna (parcial 07–19h, que já entra no fechamento seguinte) não soma nem mostra.
    BH positivo vem com "+" ou sem sinal; negativo, sempre com "-". */
 function evoBHNum(v){
   let t=String(v==null?"":v).replace(/\s|ml/gi,"").replace(/[−–—]/g,"-");
@@ -6542,7 +6542,7 @@ function evoDiaHtml(id,n,nDatas){
   <tr><td>${sv.feb==="sim"?"Sim"+(sv.tmax?" · "+e(sv.tmax)+" °C":""):sv.feb==="nao"?"Não":"—"}</td><td>${e(sv.fc||"—")}</td><td>${e(sv.fr||"—")}</td>
   <td>${e(sv.pamin||"—")}</td><td>${e(sv.pamax||"—")}</td><td>${evoPAMtxt(sv.pamin,sv.pamax)}</td><td>${e(sv.sat?sv.sat.replace(/%?$/,"%"):"—")}</td>
   <td>${sv.hgt==="sim"?"Sim"+(sv.hgtX?" · "+e(sv.hgtX)+"×":""):sv.hgt==="nao"?"Não":"—"}</td>
-  <td>${di?e(sv.diu)+" mL"+(kg?" · "+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td>${e(sv.bh||"—")}${(()=>{ const a=evoBHAcum(id,n); return a&&a.cont?`<br><small>Acum. 72h <b>${e(evoBHFmt(a.total))}</b>${a.sem.length?`<br>sem BH: ${e(a.sem.join(", "))}`:""}</small>`:""; })()}</td>
+  <td>${di?e(sv.diu)+" mL"+(kg?" · "+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td>${e(sv.bh||"—")}${(()=>{ const a=evoBHAcum(id,n); return a&&a.cont?`<br><small>Acum. 72h <b>${e(evoBHFmt(a.total))}</b></small>`:""; })()}</td>
   <td>${evc==="sim"?"Sim"+(evcT?" · "+e(evcT):""):evc==="nao"?"Não"+(sv.evac==="nao"&&String(sv.evacDias||"").trim()?" · "+e(String(sv.evacDias).trim())+(/^\d+$/.test(String(sv.evacDias).trim())?(String(sv.evacDias).trim()==="1"?" dia":" dias"):"")+" sem evacuar":"")+(evcT?" · "+e(evcT):""):"—"}</td></tr></table>`
     +(()=>{ const pd=(prev&&prev.sv&&prev.sv.drenos)||{}, it=evoDrenos(b,sv).map(s=>{ const o=(sv.drenos||{})[s]||{}; if(!String(o.deb||"").trim()&&!String(o.asp||"").trim()) return "";
         const v=evoNum(o.deb), pv=pd[s]?evoNum(pd[s].deb):null;
