@@ -8638,8 +8638,9 @@ function evoTopo(){ const s=$("#evoApp section.editor"); if(s) s.scrollTop=0; }
 function renderEvo(){
   if(EVO_CTX){ EVO_CTX.reRender=true; return; }        /* dentro da edição de internação encerrada: redesenha ao terminar o evento */
   const root=$("#evoApp"), sc0=root.querySelector("section.editor"), scroll=sc0?sc0.scrollTop:0;
+  const nv0=root.querySelector("nav.beds"), navScroll=nv0?nv0.scrollTop:0;   /* a lista de pacientes fica onde estava ao trocar de paciente */
   root.innerHTML="";
-  requestAnimationFrame(()=>{ const s=root.querySelector("section.editor"); if(s) s.scrollTop=scroll; });
+  requestAnimationFrame(()=>{ const s=root.querySelector("section.editor"); if(s) s.scrollTop=scroll; const nv=root.querySelector("nav.beds"); if(nv) nv.scrollTop=navScroll; });
   if(!EVO.on){ root.append(el("p",{style:"padding:30px"},"Acesso restrito aos logins em teste.")); return; }
   const beds=evoOcupados();
   if(EVO.sel&&!beds.some(b=>b.id===EVO.sel)) EVO.sel=null;
@@ -8825,7 +8826,7 @@ function evoResumo(id){
 function evoNavRefresh(){
   if(view!=="evo") return;
   const nav=$("#evoApp nav.beds"), foc=document.activeElement&&document.activeElement.id==="evoBusca", pos=foc?document.activeElement.selectionStart:0;
-  if(nav) nav.replaceWith(evoNav(evoOcupados()));
+  if(nav){ const st=nav.scrollTop, nn=evoNav(evoOcupados()); nav.replaceWith(nn); nn.scrollTop=st; }
   if(foc){ const i=$("#evoBusca"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} } }
   const r=$("#evoResumo"); if(r&&EVO.sel){ r.innerHTML=""; r.append(evoResumo(EVO.sel)); }
 }
