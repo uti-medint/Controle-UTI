@@ -52,6 +52,7 @@ nav.beds .group{font-size:13px;color:var(--muted);padding:10px 8px 4px;font-weig
 .bed-btn .l1{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 .bed-btn .l1 small{font-weight:500;color:var(--muted)}
 .bed-btn .l2{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bed-btn .l3{font-size:12px;color:var(--muted);opacity:.85;margin:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bed-btn.empty .l1{color:#8a9a98;font-weight:500}
 .bed-btn.inactive{opacity:.55}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px}
@@ -252,8 +253,8 @@ textarea.txt.lines:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 .conf-op:has(input:checked){border-color:var(--accent,#2b6cb0);background:#eef5ff}
 .conf-op .conf-v{display:block;white-space:pre-wrap;max-height:140px;overflow:auto;font-size:13.5px;margin-top:3px;color:#333}
 .ver-bar{position:sticky;top:0;z-index:60;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#e3f0ff;border-bottom:2px solid #5b8fd6;color:#123a6b;padding:8px 20px;font-weight:600}
-#app[hidden],#hub[hidden],#pocusApp[hidden],#examApp[hidden],#culApp[hidden],#parApp[hidden]{display:none!important}
-#hub,#pocusApp,#examApp,#culApp,#parApp{display:flex;flex-direction:column;height:100vh}
+#app[hidden],#hub[hidden],#pocusApp[hidden],#examApp[hidden],#culApp[hidden],#parApp[hidden],#nptApp[hidden]{display:none!important}
+#hub,#pocusApp,#examApp,#culApp,#parApp,#nptApp{display:flex;flex-direction:column;height:100vh}
 .hub-wrap{flex:1;overflow-y:auto;padding:36px 24px;max-width:980px;width:100%;margin:0 auto}
 .hub-wrap h2{margin:0 0 18px;font-size:22px;letter-spacing:-.01em}
 .hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
@@ -389,7 +390,7 @@ textarea.txt.lines:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 }
 @media print{
   body{background:#fff}
-  #app,#hub,#pocusApp,#examApp,#culApp,#parApp,#evoApp,.bv-ov,.overlay,.toast{display:none!important}
+  #app,#hub,#pocusApp,#examApp,#culApp,#parApp,#nptApp,#evoApp,.bv-ov,.overlay,.toast{display:none!important}
   #printArea{display:block}
 }
 
@@ -569,7 +570,7 @@ html.noite .hub-card,html.noite .hub-sm,html.noite .modal,html.noite .bv-card,ht
 .bol-ok{border:0;background:#e3f2e4;color:#2e7d32;border-radius:6px;padding:3px 10px;font-weight:800;cursor:pointer}
 .bol-sg-ex{background:#ffe9a8;color:#8a6100;border-radius:6px;padding:1px 6px;font-weight:700}
 /* rolagem mais fácil: barra larga e sempre visível + botões ▲▼ */
-#evoApp *,#app *,#examApp *,#pocusApp *,#culApp *,#parApp *{scrollbar-width:auto;scrollbar-color:#9db8b2 #eef3f2}
+#evoApp *,#app *,#examApp *,#pocusApp *,#culApp *,#parApp *,#nptApp *{scrollbar-width:auto;scrollbar-color:#9db8b2 #eef3f2}
 ::-webkit-scrollbar{width:16px;height:14px}::-webkit-scrollbar-track{background:#eef3f2}
 ::-webkit-scrollbar-thumb{background:#9db8b2;border-radius:8px;border:3px solid #eef3f2}::-webkit-scrollbar-thumb:hover{background:#6f9890}
 #rolar{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;gap:6px}
@@ -726,6 +727,7 @@ html.noite .hub-card,html.noite .hub-sm,html.noite .modal,html.noite .bv-card,ht
 <div id="examApp" hidden></div>
 <div id="culApp" hidden></div>
 <div id="parApp" hidden></div>
+<div id="nptApp" hidden></div>
 <div id="evoApp" hidden></div>
 <div id="app" hidden>
   <header class="top">
@@ -3239,7 +3241,7 @@ async function netStart(){
   $("#editor").addEventListener("focusout",()=>setTimeout(()=>{
     if(editingNow()) return; flushPending(); if(needRender){ needRender=false; rerenderActive(); }
   },250));
-  ["#pocusApp","#parApp","#evoApp"].forEach(id=>$(id).addEventListener("focusout",()=>setTimeout(()=>{
+  ["#pocusApp","#parApp","#nptApp","#evoApp"].forEach(id=>$(id).addEventListener("focusout",()=>setTimeout(()=>{
     if(editingNow()) return; flushPending(); if(needRender){ needRender=false; rerenderActive(); }
   },250)));
   save();
@@ -3247,6 +3249,7 @@ async function netStart(){
 
 /* ============ Menu inicial e navegação entre módulos ============ */
 const ICONS={
+  npt:'<svg viewBox="0 0 24 24"><path d="M8 3h8v3l-1 1v4H9V7L8 6z"/><path d="M9 11h6v6a3 3 0 0 1-6 0z"/><path d="M12 20v2"/></svg>',
   med:'<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M12 11v6M9 14h6"/></svg>',
   enf:'<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
   pocus:'<svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>',
@@ -3329,6 +3332,7 @@ function renderHubMed(g,card){
     hubSm(ICONS.bol,"Boletim médico",()=>{ EVO.mode="bol"; EVO.bolData=""; showView("evo"); }),
     hubSm(ICONS.cult,"Controle de culturas",()=>showView("cult")),
     hubSm(ICONS.par,"Parecer médico",()=>showView("par"),R.parPend?`${R.parPend} aguardando resposta`:"",!!R.parPend),
+    hubSm(ICONS.npt,"Cálculo de NPT",()=>showView("npt")),
     hubSm(ICONS.pocus,"POCUS",()=>showView("pocus")),
     hubSm(ICONS.enf,"Passômetro enfermagem",()=>showView("enf")),
     hubSm(ICONS.arq,"Prontuários anteriores",()=>{ EVO.mode="arq"; EVO.sel=null; EVO.arq=null; showView("evo"); evoIdxCarrega(); }),
@@ -3406,7 +3410,7 @@ function avisoExames(){
 }
 /* botões de rolagem: rolam a área principal da tela aberta (para quem tem dificuldade com a rodinha do mouse) */
 function rolarAlvo(){
-  const ids={evo:"#evoApp",med:"#app",enf:"#app",exames:"#examApp",pocus:"#pocusApp",cult:"#culApp",par:"#parApp"}, root=$(ids[view]||"body");
+  const ids={evo:"#evoApp",med:"#app",enf:"#app",exames:"#examApp",pocus:"#pocusApp",cult:"#culApp",par:"#parApp",npt:"#nptApp"}, root=$(ids[view]||"body");
   if(!root) return document.scrollingElement;
   let best=null, h=0;
   root.querySelectorAll("section,div,main").forEach(x=>{ if(x.closest(".overlay")) return; const cs=getComputedStyle(x); if(!/(auto|scroll)/.test(cs.overflowY)) return;
@@ -3435,6 +3439,7 @@ function showView(v){
   $("#examApp").hidden=v!=="exames";
   $("#culApp").hidden=v!=="cult";
   $("#parApp").hidden=v!=="par";
+  $("#nptApp").hidden=v!=="npt";
   $("#evoApp").hidden=v!=="evo";
   if(v==="med"||v==="enf"){
     S=SV[v]; selected=SEL[v]; MAPA[v]=true;
@@ -3447,6 +3452,7 @@ function showView(v){
   else if(v==="cult"){ culState.tab="lista"; culState.mes=culMesAtual(); renderCulturas(); culAvisoImpressao(); }
   else if(v==="par"){ if(!VOLTA){ parState.tab="lista"; parState.draft=null; } renderPareceres(); }
   else if(v==="evo") renderEvo();
+  else if(v==="npt") renderNpt();
   renderBanner(); rolarBotoes();
   window.scrollTo(0,0);
 }
@@ -4472,6 +4478,204 @@ function parForm(inner){
   inner.append(el("div",{class:"no-mobile",style:"display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px"},
     el("button",{class:"btn primary",type:"button",onclick:()=>parPrint(r)},parTemTexto(r)?"Imprimir com a resposta":"Imprimir (resposta em branco)"),
     parTemTexto(r)?el("button",{class:"btn",type:"button",onclick:()=>parPrint(r,{semResp:true})},"Imprimir só o pedido (resposta à mão)"):null));
+}
+
+/* ============ Cálculo de NPT ============
+   Tabela de referência (igual ao documento da unidade, imprimível) e "Parecer de NPT": o médico digita os valores que calculou
+   e o sistema escreve o parecer (pedido + resposta dissertativa, especialidade "Nutrição Parenteral", solicitante e especialista
+   em branco, fora da pendência do passômetro) e a linha "Iniciada/Ajustada NPT" na conduta da evolução do turno.
+   Cada cálculo fica guardado na internação ("evo:<pid>:npt") até a alta; no recálculo, o parecer descreve o que mudou. */
+const NPT_ESPEC="Nutrição Parenteral";
+const NPT_LIM={kcal:[20,30],prot:[1,2],lip:[20,35],vig:0.5};
+const NPT_CAMPOS=[["peso","Peso (kg)"],["kcal","VET escolhido (kcal/kg/dia)"],["pct","% do VET que será feito"],["prot","Proteína escolhida (g/kg/dia)"],["lip","Lipídios escolhidos (% do VET)"],
+  ["aa","Aminoácidos 10% (mL)"],["lp","Lipídios 20% (mL)"],["gl","Glicose 50% (mL)"],["pa","Polivitamínico A – Frutovitam (mL)"],["pb","Polivitamínico B – Complexo B (mL)"],["ol","Oligoelementos (mL)"]];
+const nptState={leito:"",f:null,ult:0};
+function nptN(v,d){ if(v==null||!isFinite(v)) return "—"; return v.toLocaleString("pt-BR",{maximumFractionDigits:d==null?1:d}); }
+function nptKey(id){ const p=pacOf(id); return p&&p.pid?"evo:"+p.pid+":npt":""; }
+function nptDoc(id,criar){ const k=nptKey(id); if(!k) return null; if(!EVO_DOCS[k]&&criar) EVO_DOCS[k]={tipo:"npt",pid:pacOf(id).pid,calcs:[],criado:Date.now(),upd:Date.now()}; const d=EVO_DOCS[k]; if(d&&!Array.isArray(d.calcs)) d.calcs=[]; return d||null; }
+function nptCalcs(id){ const d=nptDoc(id,false); return d?d.calcs.filter(x=>x&&!x.excluido):[]; }
+function nptVazio(id){
+  const c=id?evoC(id):{}, u=id?nptCalcs(id).slice(-1)[0]:null;
+  if(u){ const f={}; ["peso","ind","kcal","pct","prot","lip","aa","lp","gl","pa","pb","ol","vitk","fol"].forEach(k=>f[k]=u[k]); if(String(c.peso||"").trim()) f.peso=String(c.peso).trim(); return f; }
+  return {peso:String(c.peso||"").trim(),ind:"",kcal:"25",pct:"100",prot:"1,5",lip:"30",aa:"",lp:"",gl:"",pa:"10",pb:"2",ol:"2",vitk:true,fol:true};
+}
+/* números a partir do que foi digitado (fatores da tabela: AA 10% 4 kcal/g, lipídio 20% 9 kcal/g, glicose 50% 4 kcal/g) */
+function nptConta(f){
+  const n=k=>{ const v=evoNum(f[k]); return v==null?null:v; }, z=k=>n(k)||0;
+  const kg=n("peso"), vet=kg&&n("kcal")?kg*n("kcal"):null, pct=n("pct")==null?100:n("pct"), prog=vet!=null?vet*pct/100:null;
+  const protG=z("aa")*0.1, protK=protG*4, lipG=z("lp")*0.2, lipK=lipG*9, gliG=z("gl")*0.5, gliK=gliG*4;
+  const totK=protK+lipK+gliK, vol=z("aa")+z("lp")+z("gl")+z("pa")+z("pb")+z("ol");
+  const vig=kg?gliG/kg/24:null;
+  return {kg,vet,pct,prog,protG,protK,lipG,lipK,gliG,gliK,totK,vol,mlh:vol/24,vig,protKg:kg?protG/kg:null,lipPct:prog?lipK/prog*100:null,totPct:prog?totK/prog*100:null};
+}
+function nptAvisos(f,r){
+  const A=[], n=k=>evoNum(f[k]);
+  if(!r.kg) A.push("Falta o peso.");
+  if(n("kcal")==null) A.push("Falta o VET escolhido (kcal/kg/dia).");
+  else if(n("kcal")<NPT_LIM.kcal[0]||n("kcal")>NPT_LIM.kcal[1]) A.push(`VET escolhido de ${nptN(n("kcal"))} kcal/kg/dia: fora da faixa da tabela (20 a 30).`);
+  if(n("pct")!=null&&(n("pct")<=0||n("pct")>100)) A.push("% do VET que será feito deve ficar entre 1 e 100.");
+  if(n("prot")==null) A.push("Falta a proteína escolhida (g/kg/dia).");
+  else if(n("prot")<NPT_LIM.prot[0]||n("prot")>NPT_LIM.prot[1]) A.push(`Proteína escolhida de ${nptN(n("prot"))} g/kg/dia: fora da faixa da tabela (1 a 2).`);
+  if(n("lip")==null) A.push("Falta o % do VET escolhido para lipídios.");
+  else if(n("lip")<NPT_LIM.lip[0]||n("lip")>NPT_LIM.lip[1]) A.push(`Lipídios escolhidos de ${nptN(n("lip"))}% do VET: fora da faixa da tabela (20 a 35%).`);
+  if(!n("aa")&&!n("lp")&&!n("gl")) A.push("Digite os volumes de aminoácidos, lipídios e glicose.");
+  if(r.kg&&n("prot")!=null&&n("aa")&&Math.abs(r.protKg-n("prot"))>0.05*n("prot")) A.push(`Proteína: escolhido ${nptN(n("prot"))} g/kg/dia, mas ${nptN(n("aa"))} mL de aminoácidos 10% fornecem ${nptN(r.protG)} g = ${nptN(r.protKg,2)} g/kg/dia.`);
+  if(r.prog&&n("lip")!=null&&n("lp")&&Math.abs(r.lipPct-n("lip"))>3) A.push(`Lipídios: escolhido ${nptN(n("lip"))}% do VET, mas ${nptN(n("lp"))} mL fornecem ${nptN(r.lipK,0)} kcal = ${nptN(r.lipPct,0)}% do VET programado.`);
+  if(r.prog&&r.totK&&Math.abs(r.totK-r.prog)>0.1*r.prog) A.push(`Calorias: os volumes fornecem ${nptN(r.totK,0)} kcal/dia; o programado é ${nptN(r.prog,0)} kcal/dia (${nptN(r.pct)}% do VET).`);
+  if(r.vig!=null&&r.vig>NPT_LIM.vig) A.push(`Velocidade de infusão de glicose de ${nptN(r.vig,2)} g/kg/h: acima do limite máximo de 0,5 g/kg/h.`);
+  return A;
+}
+/* o que mudou em relação ao cálculo anterior */
+function nptMudou(f,p){
+  if(!p) return null;
+  const U={peso:"kg",kcal:"kcal/kg/dia",pct:"% do VET",prot:"g/kg/dia",lip:"% do VET",aa:"mL",lp:"mL",gl:"mL",pa:"mL",pb:"mL",ol:"mL"};
+  const R={peso:"peso",kcal:"VET",pct:"oferta",prot:"proteína",lip:"lipídios",aa:"aminoácidos 10%",lp:"lipídios 20%",gl:"glicose 50%",pa:"polivitamínico A",pb:"polivitamínico B",ol:"oligoelementos"};
+  const out=[];
+  Object.keys(U).forEach(k=>{ const a=evoNum(p[k]), b=evoNum(f[k]); if(a===b) return;
+    const v=x=>x==null?"—":nptN(x,2)+(U[k][0]==="%"?"":" ")+U[k];
+    out.push(`${R[k]} de ${v(a)} para ${v(b)}`); });
+  const va=nptConta(p).vol, vb=nptConta(f).vol; if(Math.round(va)!==Math.round(vb)) out.push(`volume total de ${nptN(va,0)} mL para ${nptN(vb,0)} mL em 24 horas`);
+  if(!!p.vitk!==!!f.vitk) out.push(f.vitk?"incluída a vitamina K":"suspensa a vitamina K");
+  if(!!p.fol!==!!f.fol) out.push(f.fol?"incluído o folinato de cálcio":"suspenso o folinato de cálcio");
+  return out;
+}
+function nptTextos(f,prev){
+  const r=nptConta(f), n=k=>evoNum(f[k]), ind=String(f.ind||"").trim().replace(/\.$/,""), ajuste=!!prev;
+  const mud=nptMudou(f,prev);
+  const pedido=`Solicito parecer para ${ajuste?"ajuste da":"início de"} nutrição parenteral total.${ind?" Indicação: "+ind+".":""}${r.kg?" Peso: "+nptN(r.kg)+" kg.":""}`;
+  const P=[];
+  if(ajuste) P.push(`Paciente em uso de nutrição parenteral total, com reavaliação do cálculo. Em relação ao cálculo anterior (${new Date(prev.ts).toLocaleDateString("pt-BR")}), ${mud.length?"houve as seguintes alterações: "+mud.join("; ")+".":"não houve alteração dos parâmetros."}`);
+  else P.push("Paciente com indicação de nutrição parenteral total.");
+  P.push(`Para o cálculo, foi considerado o peso de ${nptN(r.kg)} kg e escolhido um valor energético total (VET) de ${nptN(n("kcal"))} kcal/kg/dia, totalizando ${nptN(r.vet,0)} kcal/dia, `
+    +(r.pct<100?`sendo programada, neste momento, a oferta de ${nptN(r.pct)}% do VET (${nptN(r.prog,0)} kcal/dia), com progressão conforme tolerância.`:`sendo programada a oferta de 100% do VET (${nptN(r.prog,0)} kcal/dia).`));
+  if(n("aa")) P.push(`A oferta proteica escolhida foi de ${nptN(n("prot"),2)} g/kg/dia, correspondendo a ${nptN(r.protG)} g de proteína, fornecidos por ${nptN(n("aa"))} mL de aminoácidos a 10% (${nptN(r.protK,0)} kcal).`);
+  if(n("lp")) P.push(`Para os lipídios, foi escolhido ${nptN(n("lip"))}% do VET, ofertados com ${nptN(n("lp"))} mL de emulsão lipídica a 20% (${nptN(r.lipG)} g; ${nptN(r.lipK,0)} kcal).`);
+  if(n("gl")) P.push(`O restante da necessidade calórica foi completado com glicose a 50%, ${nptN(n("gl"))} mL (${nptN(r.gliG)} g; ${nptN(r.gliK,0)} kcal), com velocidade de infusão de glicose de ${nptN(r.vig,2)} g/kg/h, ${r.vig>NPT_LIM.vig?"acima":"abaixo"} do limite máximo de 0,5 g/kg/h.`);
+  const ex=[["pa","polivitamínico A (Frutovitam)"],["pb","polivitamínico B (Complexo B)"],["ol","oligoelementos"]].filter(([k])=>n(k)).map(([k,l])=>`${l} ${nptN(n(k))} mL`);
+  P.push(`${ex.length?"Foram acrescentados "+ex.join(", ").replace(/, ([^,]*)$/," e $1")+", perfazendo":"Perfaz"} volume total de ${nptN(r.vol,0)} mL em 24 horas (aproximadamente ${nptN(r.mlh,0)} mL/h).`);
+  const as=[f.vitk?"vitamina K 1 ampola IM 1×/dia":"",f.fol?"folinato de cálcio 1 ampola (10 mL) + 100 mL de SF 0,9% EV 1 a 2×/semana":""].filter(Boolean);
+  if(as.length) P.push("Prescrever em associação: "+as.join(" e ")+".");
+  const conduta=`${ajuste?"Ajustada":"Iniciada"} NPT: VET ${nptN(n("kcal"))} kcal/kg/dia (${nptN(r.vet,0)} kcal/dia${r.pct<100?"; "+nptN(r.pct)+"% do VET = "+nptN(r.prog,0)+" kcal/dia":""}), proteína ${nptN(n("prot"),2)} g/kg/dia, lipídios ${nptN(n("lip"))}% do VET`
+    +` — aminoácidos 10% ${nptN(n("aa")||0)} mL, lipídios 20% ${nptN(n("lp")||0)} mL, glicose 50% ${nptN(n("gl")||0)} mL; volume total ${nptN(r.vol,0)} mL/24h (${nptN(r.mlh,0)} mL/h).`
+    +(ajuste&&mud.length?" Alterações: "+mud.join("; ")+".":"");
+  return {pedido,resp:P.join(" "),conduta};
+}
+/* linha na conduta da evolução do turno: se a folha do turno já existe (e não foi impressa) entra agora; senão, entra quando ela for criada */
+function nptCondutaAplica(id,calc){
+  const t=evoTurno(), n=evoDiaPart(id,t), d=n&&EVO_DOCS[n];
+  if(!d) return "pendente";
+  if(d.impresso) return "impressa";
+  const k=d.conduta||(d.conduta={fixos:{},protos:[],livre:""}); k.livre=(String(k.livre||"").trim()?String(k.livre).replace(/\s+$/,"")+"\n":"")+calc.conduta;
+  calc.cond=n; evoDocSave(d); return "ok";
+}
+function nptCondutaPendente(id,n,d){        /* chamada ao criar a evolução do turno */
+  try{ const t=evoTurno(); if(!n.endsWith(":"+t.data+":"+t.tipo)) return; const ini=hubIni(t), doc=nptDoc(id,false); if(!doc) return;
+    const L=doc.calcs.filter(x=>x&&!x.excluido&&!x.cond&&x.ts>=ini); if(!L.length) return;
+    const k=d.conduta; k.livre=[String(k.livre||"").trim(),...L.map(x=>x.conduta)].filter(Boolean).join("\n"); L.forEach(x=>x.cond=n); evoDocSave(doc); }catch(e){ console.error("NPT:",e); }
+}
+function nptRefHtml(){
+  const tb=(t,l)=>`<table><tr><th>${t}</th><th></th></tr>${l.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>`;
+  return `<div class="npt-ref"><h2>CÁLCULO DE NPT</h2>
+<h4>VET: 20-30 kcal/Kg/DIA</h4>
+<h4>PROTEÍNAS: 1-2g/kg/DIA</h4>${tb("AMINOÁCIDOS 10%",[["100 mL","10 g PROTEÍNA"],["1 g PROTEÍNA","4 kcal"],["100mL","40 kcal"]])}
+<h4>LIPÍDIOS: 20-35% VET</h4>${tb("LIPÍDIOS 20%",[["100 ml","20 g LIPÍDIOS"],["1 g LIPÍDIO","9 kcal"],["100 mL","180 kcal"]])}
+<h4>GLICOSE: VELOCIDADE MÁXIMA DE INFUSÃO: 0,5g/Kg/h</h4>${tb("GLICOSE 50%",[["100 ml","50 g GLICOSE"],["1g GLICOSE","4 kcal"],["100 ml","200 kcal"]])}
+<h5>DEMAIS ÍTENS:</h5><ol><li>POLIVITAMÍNICO A (FRUTOVITAM) - 10 mL</li><li>POLIVITAMÍNICO B (COMPLEXO B) - 02 mL</li><li>OLIGOELEMENTOS - 02 mL</li></ol>
+<h5>PRESCREVER EM ASSOCIAÇÃO:</h5><ol><li>VITAMINA K 1 AMP. IM. 1x/DIA</li><li>FOLINATO DE CÁLCIO 01 AMP (10ML) + 100 ML DE SORO FISIOLÓGICO 0,9%, EV, 1-2x/SEMANA</li></ol></div>`;
+}
+const NPT_CSS=`.npt-ref{font-family:Arial,Helvetica,sans-serif;color:#000;max-width:170mm;margin:0 auto;font-size:11pt}
+.npt-ref h2{text-align:center;text-decoration:underline;font-size:13pt;margin:0 0 6mm}
+.npt-ref h4{text-decoration:underline;font-size:11pt;margin:6mm 0 4mm}.npt-ref h5{text-decoration:underline;font-size:10.5pt;margin:4mm 0 1mm}
+.npt-ref table{width:100%;border-collapse:collapse;margin-bottom:2mm}.npt-ref td,.npt-ref th{border:1pt solid #000;padding:1.2mm 2mm;text-align:left;font-weight:normal}
+.npt-ref td:first-child,.npt-ref th:first-child{width:26%}.npt-ref ol{margin:0;padding-left:9mm;font-size:10pt}`;
+function nptPrintRef(){ printHtml(`<style>${NPT_CSS}</style><div class="sheet-portrait" style="padding-top:12mm">${nptRefHtml()}</div>`); }
+function nptParRec(id,calc){        /* o parecer gerado (ou, se já apagado pelo prazo do módulo, refeito a partir do texto guardado) */
+  const r=calc.parTs?parRec(calc.parTs):null; if(r) return r;
+  const b=SV.med.beds.find(x=>x.id===id), d=fixParRec({data:new Date(calc.ts-new Date(calc.ts).getTimezoneOffset()*60000).toISOString().slice(0,10),espec:NPT_ESPEC,pedido:calc.pedido,resp:calc.resp,pedEm:calc.ts,respEm:calc.ts});
+  if(b){ d.nome=b.nome||""; d.idade=b.idade||""; d.plano=b.plano||""; d.leito=b.id; }
+  return d;
+}
+function nptGerar(id){
+  const f=nptState.f, r=nptConta(f), b=SV.med.beds.find(x=>x.id===id);
+  if(!b||!bedHasPatient(b)){ alert("Escolha o paciente."); return; }
+  if(!r.kg||evoNum(f.kcal)==null||evoNum(f.prot)==null||evoNum(f.lip)==null){ alert("Preencha peso, VET escolhido, proteína e lipídios."); return; }
+  if(!evoNum(f.aa)&&!evoNum(f.lp)&&!evoNum(f.gl)){ alert("Digite os volumes de aminoácidos, lipídios e glicose."); return; }
+  const av=nptAvisos(f,r); if(av.length&&!confirm("Atenção:\n\n• "+av.join("\n• ")+"\n\nGerar o parecer mesmo assim?")) return;
+  const pid=ensurePid(id), prev=nptCalcs(id).slice(-1)[0]||null, T=nptTextos(f,prev);
+  let ts=Date.now(); while(SHARED.par.some(x=>x.ts===ts)) ts++;
+  const rec=fixParRec({data:todayISO(),espec:NPT_ESPEC,pedido:T.pedido,resp:T.resp,solicitante:"",respPor:""});
+  parDoBed(rec,id); rec.ts=ts; rec.pedEm=ts; rec.respEm=ts; rec.por=netUser||"";
+  SHARED.par.push(rec); SHARED.par.sort((a,b)=>b.ts-a.ts);          /* já nasce respondido: não entra na pendência "Avaliação de especialidade" */
+  const calc=Object.assign({},JSON.parse(JSON.stringify(f)),{ts,autor:EVO.eu||netUser||"",parTs:ts,pedido:T.pedido,resp:T.resp,conduta:T.conduta,cond:""});
+  const doc=nptDoc(id,true); doc.pid=pid; doc.calcs.push(calc);
+  const st=nptCondutaAplica(id,calc); evoDocSave(doc);
+  nptState.ult=ts;
+  toast(st==="ok"?"Parecer gerado e NPT incluída na conduta da evolução do turno":st==="impressa"?"Parecer gerado. A evolução do turno já foi impressa: acrescente a NPT na conduta, se precisar":"Parecer gerado. A NPT entra na conduta quando a evolução do turno for aberta");
+  renderNpt();
+}
+function renderNpt(){
+  const root=$("#nptApp"), old=root.querySelector(".cwrap"), st=old?old.scrollTop:0; root.innerHTML="";
+  root.append(el("header",{class:"top"},el("button",{class:"btn",type:"button",onclick:()=>showView("hub")},"← Menu"),el("h1",{},"Cálculo de NPT"),el("div",{class:"spacer"}),el("span",{class:"saved netmsg"}),
+    el("button",{class:"btn no-mobile",type:"button",onclick:nptPrintRef},"Imprimir tabela")));
+  mirrorMsg();
+  const wrap=el("div",{class:"cwrap"}), inner=el("div",{class:"cinner"}); wrap.append(inner); root.append(wrap);
+  /* tabela de referência */
+  inner.append(el("div",{class:"card"},el("style",{},NPT_CSS+".npt-ref{font-size:14px}"),el("div",{html:nptRefHtml()}),
+    el("div",{class:"no-mobile",style:"text-align:center;margin-top:12px"},el("button",{class:"btn",type:"button",onclick:nptPrintRef},"Imprimir tabela"))));
+  /* parecer de NPT */
+  const beds=ordemLeitos(SV.med.beds).filter(bedHasPatient);
+  if(nptState.leito&&!beds.some(b=>b.id===nptState.leito)){ nptState.leito=""; nptState.f=null; }
+  const id=nptState.leito; if(!nptState.f) nptState.f=nptVazio(id);
+  const f=nptState.f, lab=t=>el("label",{class:"lbl"},t);
+  const sel=el("select",{class:"txt","aria-label":"Paciente",style:"width:100%;min-height:38px",onchange:e=>{ nptState.leito=e.target.value; nptState.f=nptVazio(nptState.leito); nptState.ult=0; renderNpt(); }},
+    el("option",{value:""},"Escolher paciente…"),...beds.map(b=>el("option",{value:b.id},bedLabel(b)+" — "+(b.nome||"paciente"))));
+  sel.value=id;
+  const card=el("div",{class:"card"},el("h3",{},"Parecer de NPT"),
+    el("p",{class:"hint",style:"margin:0 0 10px"},"Digite os valores que você calculou. O sistema escreve o parecer (especialidade “Nutrição Parenteral”, com solicitante e especialista em branco) e a linha da NPT na conduta da evolução do turno. Os cálculos ficam guardados até a alta; no recálculo, o parecer descreve o que mudou."),
+    el("div",{style:"max-width:520px;margin-bottom:12px"},lab("Paciente"),sel));
+  inner.append(card);
+  if(!id){ wrap.scrollTop=st; return; }
+  const calcs=nptCalcs(id), prev=calcs.slice(-1)[0]||null;
+  const out=el("div",{}), upd=()=>{ const r=nptConta(f), av=nptAvisos(f,r); out.innerHTML="";
+    out.append(el("div",{class:"ev-calc",style:"display:block;margin:12px 0 0;line-height:1.6"},
+      el("div",{},el("b",{},"VET: "),r.vet!=null?`${nptN(r.vet,0)} kcal/dia · programado ${nptN(r.pct)}% = ${nptN(r.prog,0)} kcal/dia`:"—"),
+      el("div",{},el("b",{},"Pelos volumes digitados: "),`proteína ${nptN(r.protG)} g (${nptN(r.protKg,2)} g/kg/dia; ${nptN(r.protK,0)} kcal) · lipídios ${nptN(r.lipG)} g (${nptN(r.lipK,0)} kcal${r.lipPct!=null?"; "+nptN(r.lipPct,0)+"% do VET programado":""}) · glicose ${nptN(r.gliG)} g (${nptN(r.gliK,0)} kcal)`),
+      el("div",{},el("b",{},"Total: "),`${nptN(r.totK,0)} kcal/dia · ${nptN(r.vol,0)} mL/24h (${nptN(r.mlh,0)} mL/h) · velocidade de infusão de glicose ${nptN(r.vig,2)} g/kg/h`)));
+    if(av.length) out.append(el("div",{class:"ev-sign",style:"margin-top:10px;background:#fff6db;border-color:#f0d58a;color:#7a5600"},el("b",{},"Confira: "),el("ul",{style:"margin:4px 0 0;padding-left:18px"},av.map(a=>el("li",{},a)))));
+    const T=nptTextos(f,prev); out.append(el("div",{style:"margin-top:12px"},lab("Prévia do parecer — pedido"),el("div",{class:"ev-ro",style:"white-space:pre-wrap"},T.pedido),
+      el("div",{style:"margin-top:8px"},lab("Prévia do parecer — resposta"),el("div",{class:"ev-ro",style:"white-space:pre-wrap"},T.resp)),
+      el("div",{style:"margin-top:8px"},lab("Linha na conduta da evolução"),el("div",{class:"ev-ro"},T.conduta)))); };
+  const inp=(k,ph,w)=>{ const i=el("input",{class:"txt",value:f[k]==null?"":f[k],placeholder:ph||"",inputmode:"decimal"}); i.addEventListener("input",()=>{ f[k]=i.value; upd(); }); return i; };
+  const grid=(...xs)=>el("div",{style:"display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:10px"},...xs);
+  const campo=k=>el("div",{},lab(NPT_CAMPOS.find(x=>x[0]===k)[1]),inp(k));
+  const indI=el("input",{class:"txt",value:f.ind||"",placeholder:"Ex.: íleo prolongado, sem tolerância da dieta enteral"}); indI.addEventListener("input",()=>{ f.ind=indI.value; upd(); });
+  const chk=(k,t)=>el("label",{class:"toggle-row",style:"margin-right:18px"},el("input",{type:"checkbox",...(f[k]?{checked:""}:{}),onchange:e=>{ f[k]=e.target.checked; upd(); }}),t);
+  if(prev) card.append(el("p",{class:"hint",style:"margin:0 0 10px"},`Os campos vêm do último cálculo (${new Date(prev.ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}). Altere o que mudou: o parecer vai dizer o que foi ajustado.`));
+  card.append(el("div",{style:"margin-bottom:10px"},lab("Indicação da NPT"),indI),
+    grid(campo("peso"),campo("kcal"),campo("pct"),campo("prot"),campo("lip")),
+    grid(campo("aa"),campo("lp"),campo("gl")),
+    grid(campo("pa"),campo("pb"),campo("ol")),
+    el("div",{style:"margin:4px 0 0"},lab("Prescrever em associação"),chk("vitk","Vitamina K 1 amp. IM 1×/dia"),chk("fol","Folinato de cálcio 1 amp. (10 mL) + 100 mL SF 0,9% EV 1–2×/semana")),
+    out,
+    el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"},
+      el("button",{class:"btn primary",type:"button",onclick:()=>nptGerar(id)},prev?"Gerar parecer de ajuste da NPT":"Gerar parecer de NPT"),
+      el("button",{class:"btn",type:"button",onclick:()=>{ nptState.f=nptVazio(id); renderNpt(); }},prev?"Voltar ao último cálculo":"Limpar")));
+  upd();
+  /* histórico desta internação */
+  if(calcs.length){
+    const h=el("div",{class:"card"},el("h3",{},"NPT nesta internação ",el("span",{class:"hint",style:"font-weight:400"},"(guardado até a alta)")));
+    calcs.slice().reverse().forEach((c,i)=>{ const r=nptConta(c), ult=i===0;
+      h.append(el("div",{style:"border-top:1px solid var(--line);padding:10px 0;"+(c.ts===nptState.ult?"background:#eef8f1;":"")},
+        el("div",{style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap"},
+          el("b",{style:"flex:1"},`${new Date(c.ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})} · ${calcs.indexOf(c)===0?"Início":"Ajuste"}`),
+          el("button",{class:"btn small no-mobile",type:"button",onclick:()=>parPrint(nptParRec(id,c))},"Imprimir parecer"),
+          parRec(c.parTs)?el("button",{class:"btn small",type:"button",onclick:()=>{ VOLTA=null; parAbrir(c.parTs); showView("par"); }},"Abrir no Parecer médico"):null,
+          ult?el("button",{class:"btn small",type:"button",title:"Apaga este cálculo do histórico (o parecer já gerado continua no Parecer médico)",onclick:()=>{ if(!confirm("Excluir este cálculo do histórico da NPT? O parecer já gerado continua no Parecer médico.")) return; c.excluido=Date.now(); evoDocSave(nptDoc(id,false)); nptState.f=nptVazio(id); renderNpt(); }},"Excluir"):null),
+        el("div",{class:"hint",style:"margin-top:4px"},`VET ${nptN(evoNum(c.kcal))} kcal/kg/dia (${nptN(r.pct)}%) · proteína ${nptN(evoNum(c.prot),2)} g/kg/dia · lipídios ${nptN(evoNum(c.lip))}% · AA 10% ${nptN(evoNum(c.aa)||0)} mL · lipídios 20% ${nptN(evoNum(c.lp)||0)} mL · glicose 50% ${nptN(evoNum(c.gl)||0)} mL · ${nptN(r.vol,0)} mL/24h`)));
+    });
+    inner.append(h);
+  }
+  wrap.scrollTop=st;
 }
 
 /* ============ Controle de culturas ============ */
@@ -6263,6 +6467,7 @@ function evoDiaCriar(id,t){
   EVO_DOCS[n]={tipo:"dia",turno:t.tipo,data:t.data,pid:pacOf(id).pid,leito:id,autor:EVO.eu,criado:Date.now(),upd:Date.now(),
     dataHora:dentro?agora:t.data+(t.tipo==="D"?"T08:00":"T20:00"),copiadoDe:prev?evoDiaRotulo(L[L.length-1]):adm?"adendo de internação":"",
     sv:{},interc:"",ex,rev,imp:{st:"",txt:""},conduta:{fixos:{presc:false,exames:false,vig:false},protos:[],livre:""},diarista:""};
+  nptCondutaPendente(id,n,EVO_DOCS[n]);   /* NPT gerada neste turno antes de a evolução existir */
   save(); return n;
 }
 function evoDiaFaltam(id,d){
@@ -6494,7 +6699,7 @@ const EVO_DIA_CSS=`@page evdia{size:A4 portrait;margin:7mm 8mm}
 .evd .r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.4mm;margin-bottom:1.3mm}.evd .r3>.box{margin-bottom:0}.evd .r2{display:grid;grid-template-columns:1.05fr 1fr;gap:1.4mm;margin-bottom:1.3mm}.evd .r2>.box{margin-bottom:0}
 .evd ul{margin:0;padding-left:3.2mm}.evd li{margin:0}.evd .mut{color:#555}.evd .sm{font-size:7.4pt}
 .evd table{width:100%;border-collapse:collapse}.evd th,.evd td{border:.4pt solid #888;padding:.25mm 1mm;text-align:center;font-size:7.8pt}.evd th{font-size:6.6pt;text-transform:uppercase;background:#eee}.evd td.l,.evd th.l{text-align:left}
-.evd .svt td{white-space:nowrap}.evd .st{font-size:7pt;font-weight:900;text-transform:uppercase;letter-spacing:.05em;background:#000;color:#fff;padding:.3mm 1.4mm}
+.evd .svt{table-layout:fixed}.evd .svt td{overflow-wrap:normal;line-height:1.2}.evd .svt th:nth-child(9),.evd .svt th:nth-child(10){width:13%}.evd .svt th:nth-child(11){width:15%}.evd .st{font-size:7pt;font-weight:900;text-transform:uppercase;letter-spacing:.05em;background:#000;color:#fff;padding:.3mm 1.4mm}
 .evd .sx{border:.8pt solid #000;margin-bottom:1.3mm}.evd .lr{display:grid;grid-template-columns:30mm 1fr;border-bottom:.4pt solid #999}.evd .lr:last-child{border-bottom:0}
 .evd .lr .k{overflow-wrap:normal;word-break:normal;hyphens:none;font-weight:900;font-size:7pt;text-transform:uppercase;padding:.4mm 1mm;background:#eee;border-right:.4pt solid #999}.evd .lr .v{padding:.4mm 1.4mm}
 .evd .sup{display:inline-block;border-left:1.6pt solid #000;padding-left:1.2mm;margin-left:.6mm}
@@ -6542,8 +6747,8 @@ function evoDiaHtml(id,n,nDatas){
   <tr><td>${sv.feb==="sim"?"Sim"+(sv.tmax?" · "+e(sv.tmax)+" °C":""):sv.feb==="nao"?"Não":"—"}</td><td>${e(sv.fc||"—")}</td><td>${e(sv.fr||"—")}</td>
   <td>${e(sv.pamin||"—")}</td><td>${e(sv.pamax||"—")}</td><td>${evoPAMtxt(sv.pamin,sv.pamax)}</td><td>${e(sv.sat?sv.sat.replace(/%?$/,"%"):"—")}</td>
   <td>${sv.hgt==="sim"?"Sim"+(sv.hgtX?" · "+e(sv.hgtX)+"×":""):sv.hgt==="nao"?"Não":"—"}</td>
-  <td>${di?e(sv.diu)+" mL"+(kg?" · "+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td>${e(sv.bh||"—")}${(()=>{ const a=evoBHAcum(id,n); return a&&a.cont?`<br><small>Acum. 72h <b>${e(evoBHFmt(a.total))}</b></small>`:""; })()}</td>
-  <td>${evc==="sim"?"Sim"+(evcT?" · "+e(evcT):""):evc==="nao"?"Não"+(sv.evac==="nao"&&String(sv.evacDias||"").trim()?" · "+e(String(sv.evacDias).trim())+(/^\d+$/.test(String(sv.evacDias).trim())?(String(sv.evacDias).trim()==="1"?" dia":" dias"):"")+" sem evacuar":"")+(evcT?" · "+e(evcT):""):"—"}</td></tr></table>`
+  <td class="w">${di?e(sv.diu)+" mL"+(kg?"<br>"+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td class="w">${e(sv.bh||"—")}${(()=>{ const a=evoBHAcum(id,n); return a&&a.cont?`<br><small>Acum. 72h <b>${e(evoBHFmt(a.total))}</b></small>`:""; })()}</td>
+  <td class="w">${evc==="sim"?"Sim"+(evcT?" · "+e(evcT):""):evc==="nao"?"Não"+(sv.evac==="nao"&&String(sv.evacDias||"").trim()?(()=>{ const t=String(sv.evacDias).trim(), nd=/^\d+$/.test(t)?parseInt(t,10):null; return "<br>"+(nd!=null?nd+(nd===1?" dia":" dias"):e(t))+" sem evacuar"; })():"")+(evcT?" · "+e(evcT):""):"—"}</td></tr></table>`
     +(()=>{ const pd=(prev&&prev.sv&&prev.sv.drenos)||{}, it=evoDrenos(b,sv).map(s=>{ const o=(sv.drenos||{})[s]||{}; if(!String(o.deb||"").trim()&&!String(o.asp||"").trim()) return "";
         const v=evoNum(o.deb), pv=pd[s]?evoNum(pd[s].deb):null;
         return `${e(s)}: <b>${o.deb?e(o.deb)+(/ml/i.test(o.deb)?"":" mL"):"—"}</b>${o.asp?" ("+e(o.asp)+")":""}${chg(v,pv,x=>x+" mL")}`; }).filter(Boolean);
@@ -8638,8 +8843,9 @@ function evoTopo(){ const s=$("#evoApp section.editor"); if(s) s.scrollTop=0; }
 function renderEvo(){
   if(EVO_CTX){ EVO_CTX.reRender=true; return; }        /* dentro da edição de internação encerrada: redesenha ao terminar o evento */
   const root=$("#evoApp"), sc0=root.querySelector("section.editor"), scroll=sc0?sc0.scrollTop:0;
+  const nv0=root.querySelector("nav.beds"), navScroll=nv0?nv0.scrollTop:0;   /* a lista de pacientes fica onde estava ao trocar de paciente */
   root.innerHTML="";
-  requestAnimationFrame(()=>{ const s=root.querySelector("section.editor"); if(s) s.scrollTop=scroll; });
+  requestAnimationFrame(()=>{ const s=root.querySelector("section.editor"); if(s) s.scrollTop=scroll; const nv=root.querySelector("nav.beds"); if(nv) nv.scrollTop=navScroll; });
   if(!EVO.on){ root.append(el("p",{style:"padding:30px"},"Acesso restrito aos logins em teste.")); return; }
   const beds=evoOcupados();
   if(EVO.sel&&!beds.some(b=>b.id===EVO.sel)) EVO.sel=null;
@@ -8687,6 +8893,7 @@ function evoNav(beds){
     nav.append(el("button",{class:"bed-btn"+(b.id===EVO.sel?" active":""),type:"button",onclick:()=>{ EVO.sel=b.id; EVO.arq=null; EVO.evoKey=""; evoTopo(); renderEvo(); }},
       el("div",{class:"l1"},el("span",{},bedLabel(b)),d!=null?el("span",{class:"bed-d"},"D"+d):null),
       el("div",{class:"l2"},b.nome),
+      (()=>{ const c=evoC(b.id), t=[c.nint?"Internação "+c.nint:"",c.pront?"Pront. "+c.pront:""].filter(Boolean).join(" · "); return t?el("div",{class:"l3"},t):null; })(),
       el("span",{class:"ev-st "+(falt.length?"falta":"ok")},falt.length?"Cadastro: falta"+(falt.length>1?"m ":" ")+falt.length:"Cadastro completo"),
       adm?el("span",{class:"ev-st "+(adm.impresso?"ok":"falta"),style:"margin-left:4px"},adm.impresso?"Adendo ✓":"Adendo em andamento"):null,
       (()=>{ const t=evoTurno(), dn=EVO_DOCS[evoDiaPart(b.id,t)]; const r=(t.tipo==="D"?"Diurna":"Noturna");
@@ -8825,7 +9032,7 @@ function evoResumo(id){
 function evoNavRefresh(){
   if(view!=="evo") return;
   const nav=$("#evoApp nav.beds"), foc=document.activeElement&&document.activeElement.id==="evoBusca", pos=foc?document.activeElement.selectionStart:0;
-  if(nav) nav.replaceWith(evoNav(evoOcupados()));
+  if(nav){ const st=nav.scrollTop, nn=evoNav(evoOcupados()); nav.replaceWith(nn); nn.scrollTop=st; }
   if(foc){ const i=$("#evoBusca"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} } }
   const r=$("#evoResumo"); if(r&&EVO.sel){ r.innerHTML=""; r.append(evoResumo(EVO.sel)); }
 }
