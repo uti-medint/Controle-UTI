@@ -6158,8 +6158,8 @@ function evoAdmConduta(id,d,b,onRe,onCh){
 
 /* ============ Evolução diária — diurna e noturna (Fase 4) ============
    Uma folha por plantão: "evo:<pid>:<data do início do plantão>:D|N". A diurna (07–19h) copia a noturna anterior;
-   a noturna (19–07h) copia a diurna do mesmo dia; a primeira copia o adendo. Conduta, intercorrências, sinais vitais
-   e impressão clínica nunca são copiados; Glasgow/RASS, sedação, DVA e ventilação copiados ficam "a confirmar". */
+   a noturna (19–07h) copia a diurna do mesmo dia; a primeira copia o adendo. Conduta, intercorrências e sinais vitais
+   nunca são copiados; Glasgow/RASS, sedação, DVA e ventilação copiados ficam "a confirmar". */
 function evoMerge3(base,mine,theirs){
   if(mine===null||typeof mine!=="object"||Array.isArray(mine)||theirs===null||typeof theirs!=="object"||Array.isArray(theirs)||base===null||typeof base!=="object")
     return JSON.stringify(mine)!==JSON.stringify(base)?mine:theirs;
@@ -6372,7 +6372,7 @@ function evoDiaEditor(id){
     el("span",{style:"flex:1"},`Impressa em ${new Date(d.impresso).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} por ${evoQuem(d.impressoPor)}`+(d.upd>d.impresso+5000?" · editada depois da impressão":"")),
     (d.versoes||[]).length?el("button",{class:"btn small",type:"button",onclick:()=>evoVerVersao(d.versoes[d.versoes.length-1])},"Ver versão impressa"):null));
   if(d.copiadoDe) wrap.append(el("div",{class:"ev-sign",style:"margin-bottom:12px;background:#e6eefb;border-color:#b8cdf0;color:#1d4f9c"},
-    `Copiada da ${d.copiadoDe}. `,pend.length?el("b",{},"Confirme os campos em amarelo antes de imprimir. "):null,"Conduta, intercorrências, sinais vitais e impressão clínica começam vazios."));
+    `Copiada da ${d.copiadoDe}. `,pend.length?el("b",{},"Confirme os campos em amarelo antes de imprimir. "):null,"Conduta, intercorrências e sinais vitais começam vazios."));
   /* data, hora e plantão */
   const hh=(d.dataHora||"").slice(11,16);
   corpo.append(card(`Evolução ${EVO_TURNO[d.turno]} · plantão de ${fmtDate(d.data,true)} (${d.turno==="D"?"07h–19h":"19h–07h"})`,
@@ -6445,11 +6445,6 @@ function evoDiaEditor(id){
   corpo.append(evoExForm(d.ex,{onCh,onRe,fem,kg,rev:d.rev,evo:true,titulo:"Exame físico e suporte por sistema"}));
   /* dispositivos, imagem e laboratório (mesmos editores do adendo) */
   corpo.append(evoAdmExames(id,b,onRe));
-  /* impressão / avaliação */
-  const imp=d.imp, ta=el("textarea",{class:"par-ta",style:"min-height:56px",maxlength:"300",placeholder:"Opcional — síntese clínica (até 300 caracteres)"}); ta.value=imp.txt||"";
-  const cnt=el("div",{class:"hint",style:"text-align:right;margin:2px 0 0"},(imp.txt||"").length+" / 300");
-  ta.addEventListener("input",()=>{ imp.txt=ta.value.slice(0,300); cnt.textContent=imp.txt.length+" / 300"; onCh(); });
-  corpo.append(card("Impressão / avaliação",el("span",{class:"hint"},"(opcional — só sai na folha se preenchida)"),seg(imp,"st",[["MELHORA","Melhora"],["ESTÁVEL","Estável"],["PIORA","Piora"]]),el("div",{style:"margin-top:8px"},ta,cnt)));
   /* conduta */
   const k=d.conduta, pf=pfOf(b), alta=pf.alta==="24";
   const P=evoData("cfgevo:protocolos").lista.filter(x=>x.ativo!==false);
@@ -6595,7 +6590,7 @@ ${cel(diur?2:3,"Convênio",p.plano)}${cel(2,"Admissão UTI",p.admissao?fmtDate(p
 ${String(d.interc||"").trim()?`<div class="box"><div class="bt">Intercorrências</div>${e(d.interc)}</div>`:""}
 <div class="st">Exame físico e suporte por sistema</div><div class="sx">${linhas}</div>
 ${labT||imgs?`<div class="r2"><div class="box"><div class="bt">Exames laboratoriais especiais</div>${labT||"—"}</div><div class="box"><div class="bt">Exames de imagem <span class="mut">(2 mais recentes)</span></div><ul>${imgs||"<li>—</li>"}</ul></div></div>`:""}
-${d.imp&&(d.imp.txt||"").trim()?`<div class="imp"><div class="bt">Impressão / avaliação</div>${d.imp.st?`<span class="s2">${e(d.imp.st)}</span>`:""}${e(d.imp.txt)}</div>`:""}
+${/* "Impressão / avaliação" saiu do formulário (a evolução do quadro vai nas intercorrências); só folhas antigas já preenchidas ainda a mostram */""}${d.imp&&(d.imp.txt||"").trim()?`<div class="imp"><div class="bt">Impressão / avaliação</div>${d.imp.st?`<span class="s2">${e(d.imp.st)}</span>`:""}${e(d.imp.txt)}</div>`:""}
 <div class="box"><div class="bt">Conduta</div>${fx?`<div><b>${fx}</b></div>`:""}${protos?`<ul>${protos}</ul>`:""}${String(k.livre||"").trim()?`<div style="white-space:pre-wrap">${e(k.livre)}</div>`:""}</div>
 ${evoSigs("")}
 <div class="foot"><span>Evolução ${diur?"diurna":"noturna"} · ${fmtDate(dh.slice(0,10),true)} ${dh.slice(11,16)} · ${e(bedLabel(b))}<span class="evfs"></span></span><span>Página 1/1</span></div></div>`;
