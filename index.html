@@ -6494,7 +6494,7 @@ const EVO_DIA_CSS=`@page evdia{size:A4 portrait;margin:7mm 8mm}
 .evd .r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.4mm;margin-bottom:1.3mm}.evd .r3>.box{margin-bottom:0}.evd .r2{display:grid;grid-template-columns:1.05fr 1fr;gap:1.4mm;margin-bottom:1.3mm}.evd .r2>.box{margin-bottom:0}
 .evd ul{margin:0;padding-left:3.2mm}.evd li{margin:0}.evd .mut{color:#555}.evd .sm{font-size:7.4pt}
 .evd table{width:100%;border-collapse:collapse}.evd th,.evd td{border:.4pt solid #888;padding:.25mm 1mm;text-align:center;font-size:7.8pt}.evd th{font-size:6.6pt;text-transform:uppercase;background:#eee}.evd td.l,.evd th.l{text-align:left}
-.evd .svt td{white-space:nowrap}.evd .st{font-size:7pt;font-weight:900;text-transform:uppercase;letter-spacing:.05em;background:#000;color:#fff;padding:.3mm 1.4mm}
+.evd .svt{table-layout:fixed}.evd .svt td{overflow-wrap:normal;line-height:1.2}.evd .svt th:nth-child(9),.evd .svt th:nth-child(10){width:13%}.evd .svt th:nth-child(11){width:15%}.evd .st{font-size:7pt;font-weight:900;text-transform:uppercase;letter-spacing:.05em;background:#000;color:#fff;padding:.3mm 1.4mm}
 .evd .sx{border:.8pt solid #000;margin-bottom:1.3mm}.evd .lr{display:grid;grid-template-columns:30mm 1fr;border-bottom:.4pt solid #999}.evd .lr:last-child{border-bottom:0}
 .evd .lr .k{overflow-wrap:normal;word-break:normal;hyphens:none;font-weight:900;font-size:7pt;text-transform:uppercase;padding:.4mm 1mm;background:#eee;border-right:.4pt solid #999}.evd .lr .v{padding:.4mm 1.4mm}
 .evd .sup{display:inline-block;border-left:1.6pt solid #000;padding-left:1.2mm;margin-left:.6mm}
@@ -6542,8 +6542,8 @@ function evoDiaHtml(id,n,nDatas){
   <tr><td>${sv.feb==="sim"?"Sim"+(sv.tmax?" · "+e(sv.tmax)+" °C":""):sv.feb==="nao"?"Não":"—"}</td><td>${e(sv.fc||"—")}</td><td>${e(sv.fr||"—")}</td>
   <td>${e(sv.pamin||"—")}</td><td>${e(sv.pamax||"—")}</td><td>${evoPAMtxt(sv.pamin,sv.pamax)}</td><td>${e(sv.sat?sv.sat.replace(/%?$/,"%"):"—")}</td>
   <td>${sv.hgt==="sim"?"Sim"+(sv.hgtX?" · "+e(sv.hgtX)+"×":""):sv.hgt==="nao"?"Não":"—"}</td>
-  <td>${di?e(sv.diu)+" mL"+(kg?" · "+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td>${e(sv.bh||"—")}${(()=>{ const a=evoBHAcum(id,n); return a&&a.cont?`<br><small>Acum. 72h <b>${e(evoBHFmt(a.total))}</b></small>`:""; })()}</td>
-  <td>${evc==="sim"?"Sim"+(evcT?" · "+e(evcT):""):evc==="nao"?"Não"+(sv.evac==="nao"&&String(sv.evacDias||"").trim()?" · "+e(String(sv.evacDias).trim())+(/^\d+$/.test(String(sv.evacDias).trim())?(String(sv.evacDias).trim()==="1"?" dia":" dias"):"")+" sem evacuar":"")+(evcT?" · "+e(evcT):""):"—"}</td></tr></table>`
+  <td class="w">${di?e(sv.diu)+" mL"+(kg?"<br>"+evoFmt(di/kg/horas)+" mL/kg/h":""):"—"}</td><td class="w">${e(sv.bh||"—")}${(()=>{ const a=evoBHAcum(id,n); return a&&a.cont?`<br><small>Acum. 72h <b>${e(evoBHFmt(a.total))}</b></small>`:""; })()}</td>
+  <td class="w">${evc==="sim"?"Sim"+(evcT?" · "+e(evcT):""):evc==="nao"?"Não"+(sv.evac==="nao"&&String(sv.evacDias||"").trim()?(()=>{ const t=String(sv.evacDias).trim(), nd=/^\d+$/.test(t)?parseInt(t,10):null; return "<br>"+(nd!=null?nd+(nd===1?" dia":" dias"):e(t))+" sem evacuar"; })():"")+(evcT?" · "+e(evcT):""):"—"}</td></tr></table>`
     +(()=>{ const pd=(prev&&prev.sv&&prev.sv.drenos)||{}, it=evoDrenos(b,sv).map(s=>{ const o=(sv.drenos||{})[s]||{}; if(!String(o.deb||"").trim()&&!String(o.asp||"").trim()) return "";
         const v=evoNum(o.deb), pv=pd[s]?evoNum(pd[s].deb):null;
         return `${e(s)}: <b>${o.deb?e(o.deb)+(/ml/i.test(o.deb)?"":" mL"):"—"}</b>${o.asp?" ("+e(o.asp)+")":""}${chg(v,pv,x=>x+" mL")}`; }).filter(Boolean);
