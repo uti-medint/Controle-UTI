@@ -52,6 +52,7 @@ nav.beds .group{font-size:13px;color:var(--muted);padding:10px 8px 4px;font-weig
 .bed-btn .l1{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 .bed-btn .l1 small{font-weight:500;color:var(--muted)}
 .bed-btn .l2{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bed-btn .l3{font-size:12px;color:var(--muted);opacity:.85;margin:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bed-btn.empty .l1{color:#8a9a98;font-weight:500}
 .bed-btn.inactive{opacity:.55}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px}
@@ -8688,6 +8689,7 @@ function evoNav(beds){
     nav.append(el("button",{class:"bed-btn"+(b.id===EVO.sel?" active":""),type:"button",onclick:()=>{ EVO.sel=b.id; EVO.arq=null; EVO.evoKey=""; evoTopo(); renderEvo(); }},
       el("div",{class:"l1"},el("span",{},bedLabel(b)),d!=null?el("span",{class:"bed-d"},"D"+d):null),
       el("div",{class:"l2"},b.nome),
+      (()=>{ const c=evoC(b.id), t=[c.nint?"Internação "+c.nint:"",c.pront?"Pront. "+c.pront:""].filter(Boolean).join(" · "); return t?el("div",{class:"l3"},t):null; })(),
       el("span",{class:"ev-st "+(falt.length?"falta":"ok")},falt.length?"Cadastro: falta"+(falt.length>1?"m ":" ")+falt.length:"Cadastro completo"),
       adm?el("span",{class:"ev-st "+(adm.impresso?"ok":"falta"),style:"margin-left:4px"},adm.impresso?"Adendo ✓":"Adendo em andamento"):null,
       (()=>{ const t=evoTurno(), dn=EVO_DOCS[evoDiaPart(b.id,t)]; const r=(t.tipo==="D"?"Diurna":"Noturna");
