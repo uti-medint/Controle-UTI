@@ -1,0 +1,92 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+body{display:grid;grid-template-columns:440px 1fr;min-height:100vh;background:#f4f8f6}
+.side{position:relative;overflow:hidden;color:#fff;padding:44px 40px;background:linear-gradient(150deg,#0b4f46 0%,#0f6b5e 55%,#1a8270 100%);display:flex;flex-direction:column}
+.side .art{position:absolute;left:0;right:0;bottom:90px;opacity:.13;pointer-events:none}
+.side .art svg{width:100%;height:120px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.side>*:not(.art):not(.stars){position:relative}
+.logo{font-weight:800;font-size:15px;letter-spacing:.08em;text-transform:uppercase;opacity:.85;display:flex;align-items:center;gap:10px}
+.hero{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin-top:40px;background:linear-gradient(135deg,#ffe29a,#ffc75a)}
+.hero svg{width:30px;height:30px;fill:none;stroke:#8a5a00;stroke-width:1.8;stroke-linecap:round}
+.side h1{font-size:40px;line-height:1.1;letter-spacing:-.025em;margin:18px 0 8px}
+.side .d{font-size:16px;opacity:.85}
+.clock{font-size:56px;font-weight:300;letter-spacing:-.03em;margin:20px 0 4px;font-variant-numeric:tabular-nums}
+.stats{display:grid;gap:10px;margin-top:26px}
+.st{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 16px}
+.st b{font-size:26px;min-width:34px}.st span{font-size:14.5px;opacity:.9}
+.side .msg{margin-top:auto;font-size:14px;opacity:.75;font-style:italic;line-height:1.5}
+.main{padding:40px 56px;display:flex;flex-direction:column}
+.main h2{margin:0;font-size:26px;letter-spacing:-.02em}.main p.s{margin:4px 0 18px;color:var(--muted)}
+.lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:20px 0 10px;display:flex;justify-content:space-between}
+.lbl i{font-style:normal;text-transform:none;letter-spacing:0;font-weight:500}
+.recent{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.rc{display:flex;align-items:center;gap:14px;background:#fff;border:1.5px solid #e1e9e6;border-radius:16px;padding:14px 16px;box-shadow:0 8px 24px rgba(10,40,35,.06);position:relative}
+.rc .av{width:50px;height:50px;font-size:18px}.rc b{display:block;font-size:16px}.rc small{color:var(--muted);font-size:13px;display:block}
+.rc.on{border-color:var(--accent);box-shadow:0 0 0 4px #d7efe9}
+.rc.on:after{content:"✓";position:absolute;top:8px;right:10px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;line-height:20px;text-align:center;font-weight:800}
+.list{background:#fff;border:1.5px solid #e1e9e6;border-radius:16px;overflow:hidden;columns:2;column-gap:0}
+.row{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #eef2f1;break-inside:avoid}
+.row .av{width:36px;height:36px;font-size:13px}.row b{font-size:15px;display:block}.row small{color:var(--muted);font-size:12.5px}
+.row .tag{margin-left:auto}
+.letter{font-size:12px;font-weight:800;color:var(--accent);padding:8px 16px 2px;break-after:avoid;background:#f6faf9}
+.add{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 16px;border:1.5px dashed #9cc7bd;border-radius:14px;color:var(--accent);font-weight:600}
+.add span{width:36px;height:36px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:22px}
+.act{margin-top:auto;padding-top:20px;display:flex;align-items:center;gap:14px}.act .btn{margin-left:auto;padding:14px 34px}
+.act span{color:var(--muted);font-size:14px}.act span b{color:#1b2a29}
+
+/* ===== modo noturno ===== */
+body.noite{background:#16242f;color:#e6efed;--muted:#94aaa6}
+.noite .side{background:radial-gradient(500px 400px at 80% 0%,#2c4a6b 0%,rgba(44,74,107,0) 70%),radial-gradient(500px 500px at 0% 100%,#0f6b5e 0%,rgba(15,107,94,0) 65%),#14232f;border-right:1px solid #24384a}
+.noite .hero{background:linear-gradient(135deg,#2f4f73,#1d3550);box-shadow:0 0 40px rgba(255,231,163,.2)}
+.noite .hero svg{fill:#ffe7a3;stroke:#ffe7a3}
+.noite .st{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}.noite .st b{color:#ffe7a3}
+.stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff}
+.noite .search{background:#1d2e3b;border-color:#2e4556;color:#7f9792}
+.noite .rc,.noite .list{background:#1d2e3b;border-color:#2a4050;box-shadow:none}
+.noite .rc.on{border-color:#ffe7a3;box-shadow:0 0 0 4px rgba(255,231,163,.15)}
+.noite .rc.on:after{background:#ffe7a3;color:#14232f}
+.noite .row{border-color:#263a48}.noite .letter{background:#192a36;color:#ffe7a3}
+.noite .t-plant{background:rgba(26,130,112,.25);color:#8fd8c8}.noite .t-coord{background:rgba(63,111,168,.25);color:#a9c6ec}.noite .t-res{background:rgba(201,138,43,.22);color:#f0c27a}
+.noite .add{border-color:#3b5566;color:#ffe7a3}.noite .add span{background:#24384a}
+.noite .btn{background:#ffe7a3;color:#14232f}
+.noite .act span b,.noite .main h2{color:#fff}
+</style></head><body><aside class="side"><div class="stars" id="S"></div>
+<div class="art"><svg viewBox="0 0 440 120" preserveAspectRatio="none"><path d="M0 70h140l14-34 18 70 18-90 16 54h214"/></svg></div>
+<div class="logo">UTI · Controle</div>
+<div class="hero" id="H"></div>
+<h1 id="T"></h1><div class="d">Quinta-feira, 10 de dezembro</div>
+<div class="clock" id="C"></div><div class="d" id="P"></div>
+<div class="stats"><div class="st"><b>18</b><span>pacientes internados</span></div><div class="st"><b>3</b><span>admissões desde ontem</span></div><div class="st"><b>2</b><span>altas previstas para hoje</span></div></div>
+<div class="msg" id="M"></div>
+</aside>
+<main class="main">
+<h2>Quem está de plantão neste computador?</h2><p class="s">As folhas saem com a assinatura de quem for escolhido.</p>
+<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Digite o nome ou o CRM…</div>
+<div class="lbl">Últimos neste computador <i>toque para escolher</i></div>
+<div class="recent" id="R"></div>
+<div class="lbl">Demais médicos <i>em ordem alfabética</i></div>
+<div class="list" id="L"></div>
+<div class="add"><span>+</span>Outro médico ou residente — digitar nome e CRM</div>
+<div class="act"><span>Selecionado: <b id="SEL"></b></span><button class="btn">Começar o plantão →</button></div>
+</main><script>
+const noite=location.hash==="#noite"; if(noite) document.body.classList.add("noite");
+const MED=[["Helena Ribeiro","F","plant"],["Marcos Tavares","M","plant"],["Ana Paula Lima","F","plant"],["Ricardo Nunes","M","plant"],["Juliana Costa","F","plant"],
+["Fernando Alves","M","coord"],["Camila Rocha","F","coord"],["Bruno Martins","M","res"],["Larissa Melo","F","res"],["Gustavo Pereira","M","plant"],["Beatriz Souza","F","res"],["Eduardo Lopes","M","plant"]];
+const lab={plant:"Plantonista",coord:"Diarista",res:"Residente"};
+const ini=n=>n.split(" ").filter(w=>w.length>2).map(w=>w[0]).slice(0,2).join("");
+const tr=(n,s)=>(s==="F"?"Dra ":"Dr ")+n.split(" ")[0];
+const ult=noite?[["Marcos Tavares","ontem, noturno"],["Helena Ribeiro","hoje, diurno"],["Larissa Melo","terça, noturno"]]
+               :[["Helena Ribeiro","ontem, noturno"],["Fernando Alves","ontem, diurno"],["Bruno Martins","terça, diurno"]];
+const get=n=>MED.find(m=>m[0]===n);
+R.innerHTML=ult.map(([n,q],i)=>{const [,s,g]=get(n);return `<div class="rc${i===0?" on":""}"><span class="av g-${g}">${ini(n)}</span><div><b>${tr(n,s)}</b><small>${lab[g]} · ${q}</small></div></div>`}).join("");
+SEL.textContent=(()=>{const m=get(ult[0][0]);return (m[1]==="F"?"Dra ":"Dr ")+m[0]})();
+const resto=MED.filter(m=>!ult.some(u=>u[0]===m[0])).sort((a,b)=>a[0].localeCompare(b[0],"pt-BR"));
+let h="",L0="";for(const [n,s,g] of resto){const l=n[0];if(l!==L0){h+=`<div class="letter">${l}</div>`;L0=l;}
+h+=`<div class="row"><span class="av g-${g}">${ini(n)}</span><div><b>${tr(n,s)}</b><small>${n}</small></div><span class="tag t-${g}">${lab[g]}</span></div>`;}
+L.innerHTML=h;
+const sol='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+const lua='<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+H.innerHTML=noite?lua:sol;T.innerHTML=noite?"Boa noite,<br>equipe!":"Bom dia,<br>equipe!";C.textContent=noite?"19:24":"08:12";
+P.textContent=noite?"Plantão noturno · 19h às 07h":"Plantão diurno · 07h às 19h";
+M.textContent=noite?"“A noite na UTI pede cuidado e atenção — e a equipe conta com você. Bom plantão!”":"“Obrigado por cuidar dos nossos pacientes e das famílias deles — o seu plantão faz diferença.”";
+if(noite){let s="";for(let i=0;i<45;i++)s+=`<i style="left:${Math.random()*100}%;top:${Math.random()*40}%;opacity:${(.15+Math.random()*.5).toFixed(2)}"></i>`;S.innerHTML=s;}
+</script></body></html>
