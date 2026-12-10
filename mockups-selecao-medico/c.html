@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+body{min-height:100vh;color:#eaf2f0;background:radial-gradient(1000px 600px at 85% 0%,#2c4a6b 0%,rgba(44,74,107,0) 60%),radial-gradient(900px 700px at 0% 100%,#0f6b5e 0%,rgba(15,107,94,0) 55%),#14232f;padding:36px 60px;position:relative;overflow:hidden}
+.stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;opacity:.5}
+.hd{display:flex;align-items:center}.steps{display:flex;gap:8px;align-items:center;font-size:14px;color:#9fb6b2}
+.steps .dot{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;border:1.5px solid #4b6470}
+.steps .on .dot{background:#ffe7a3;color:#14232f;border-color:#ffe7a3}.steps .on{color:#fff;font-weight:600}
+.steps .ln{width:40px;height:1.5px;background:#4b6470}
+.when{margin-left:auto;text-align:right;color:#9fb6b2;font-size:14px}.when b{display:block;color:#fff;font-size:15px}
+.moon{width:64px;height:64px;border-radius:20px;background:linear-gradient(135deg,#2f4f73,#1d3550);display:flex;align-items:center;justify-content:center;margin:34px auto 0;box-shadow:0 0 50px rgba(255,231,163,.18)}
+.moon svg{width:34px;height:34px;fill:#ffe7a3;stroke:#ffe7a3;stroke-width:1.6}
+h1{text-align:center;font-size:36px;letter-spacing:-.02em;margin:16px 0 6px}
+.sub{text-align:center;color:#a9bfbb;font-size:16px;margin:0 0 30px}
+.ring{display:flex;justify-content:center;gap:26px;flex-wrap:wrap;max-width:1060px;margin:0 auto}
+.p{width:130px;text-align:center;opacity:.8}
+.p .av{width:96px;height:96px;font-size:30px;border:3px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.p b{display:block;margin-top:10px;font-size:16px;color:#fff}.p small{font-size:12.5px;color:#9fb6b2}
+.p.on{opacity:1}.p.on .av{border-color:#ffe7a3;box-shadow:0 0 0 6px rgba(255,231,163,.18),0 10px 30px rgba(0,0,0,.35);transform:scale(1.08)}
+.p.on b{color:#ffe7a3}
+.p.out .av{background:transparent;border:2px dashed #4b6470;color:#9fb6b2;font-size:36px;font-weight:300}
+.ft{display:flex;justify-content:center;gap:14px;margin-top:40px;align-items:center}
+.ft .btn{background:#ffe7a3;color:#14232f;padding:15px 40px;font-size:17px}
+.ft .btn.ghost{background:transparent;color:#cfe0dc;border-color:#4b6470}
+.note{text-align:center;color:#7f9792;font-size:13.5px;font-style:italic;margin-top:26px}
+</style></head><body><div class="stars" id="S"></div>
+<div class="hd"><div class="steps"><span class="on"><span class="dot">1</span> Quem é você</span><span class="ln"></span><span><span class="dot">2</span> Tipo de plantão</span><span class="ln"></span><span><span class="dot">3</span> Começar</span></div>
+<div class="when"><b>Quinta-feira, 10 de dezembro</b>19:24 · 18 internados</div></div>
+<div class="moon"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></div>
+<h1>Boa noite! Quem assume o plantão?</h1>
+<p class="sub">Toque na sua foto. Você pode trocar depois em “Trocar plantão”.</p>
+<div class="ring" id="R"></div>
+<div class="ft"><button class="btn ghost">← Voltar</button><button class="btn">Sou eu, Dr Marcos →</button></div>
+<div class="note">A noite na UTI pede cuidado e atenção — e a equipe conta com você.</div>
+<script>
+const A=[["Helena Ribeiro","F","plant"],["Marcos Tavares","M","plant"],["Ana Paula Lima","F","plant"],["Ricardo Nunes","M","plant"],["Fernando Alves","M","coord"],["Bruno Martins","M","res"],["Larissa Melo","F","res"]];
+const lab={plant:"Plantonista",coord:"Diarista",res:"Residente"};
+const ini=n=>n.split(" ").filter(w=>w.length>2).map(w=>w[0]).slice(0,2).join("");
+R.innerHTML=A.map(([n,s,g],i)=>`<div class="p${i===1?" on":""}"><span class="av g-${g}">${ini(n)}</span><b>${s==="F"?"Dra":"Dr"} ${n.split(" ")[0]}</b><small>${lab[g]}</small></div>`).join("")+`<div class="p out"><span class="av">+</span><b>Outro</b><small>nome e CRM</small></div>`;
+let h="";for(let i=0;i<60;i++)h+=`<i style="left:${Math.random()*100}%;top:${Math.random()*45}%;opacity:${(.15+Math.random()*.5).toFixed(2)}"></i>`;S.innerHTML=h;
+</script></body></html>

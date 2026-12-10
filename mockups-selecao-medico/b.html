@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+body{display:grid;grid-template-columns:440px 1fr;min-height:100vh;background:#f4f8f6}
+.side{position:relative;overflow:hidden;color:#fff;padding:44px 40px;background:linear-gradient(150deg,#0b4f46 0%,#0f6b5e 55%,#1a8270 100%);display:flex;flex-direction:column}
+.side .art{position:absolute;right:-60px;bottom:-30px;width:420px;opacity:.13}
+.side .art svg{width:100%;fill:none;stroke:#fff;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.logo{font-weight:800;font-size:15px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.side h1{font-size:40px;line-height:1.1;letter-spacing:-.025em;margin:46px 0 8px}
+.side .d{font-size:16px;opacity:.85}
+.clock{font-size:56px;font-weight:300;letter-spacing:-.03em;margin:26px 0 4px;font-variant-numeric:tabular-nums}
+.stats{display:grid;gap:10px;margin-top:30px}
+.st{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 16px;backdrop-filter:blur(4px)}
+.st b{font-size:26px;min-width:34px}.st span{font-size:14.5px;opacity:.9}
+.side .msg{margin-top:auto;font-size:14px;opacity:.75;font-style:italic;line-height:1.5}
+.main{padding:44px 56px;display:flex;flex-direction:column}
+.main h2{margin:0;font-size:26px;letter-spacing:-.02em}.main p.s{margin:4px 0 20px;color:var(--muted)}
+.lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 0 10px}
+.recent{display:flex;gap:14px}
+.rc{flex:1;display:flex;align-items:center;gap:14px;background:#fff;border:1.5px solid #e1e9e6;border-radius:16px;padding:14px 16px;box-shadow:0 8px 24px rgba(10,40,35,.06)}
+.rc .av{width:50px;height:50px;font-size:18px}.rc b{display:block;font-size:16px}.rc small{color:var(--muted);font-size:13px}
+.rc.on{border-color:var(--accent);box-shadow:0 0 0 4px #d7efe9}
+.list{background:#fff;border:1.5px solid #e1e9e6;border-radius:16px;overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;padding:11px 16px;border-top:1px solid #eef2f1}.row:first-child{border-top:0}
+.row .av{width:38px;height:38px;font-size:14px}.row b{font-size:15px}.row small{color:var(--muted);font-size:13px;margin-left:6px}
+.row .tag{margin-left:auto}
+.row.add{color:var(--accent);font-weight:600}.row.add .av{background:var(--soft);color:var(--accent);font-size:22px}
+.act{margin-top:auto;padding-top:22px;display:flex;align-items:center;gap:14px}.act .btn{margin-left:auto;padding:14px 34px}
+.act span{color:var(--muted);font-size:14px}
+</style></head><body>
+<aside class="side">
+<div class="art"><svg viewBox="0 0 200 200"><path d="M10 110h40l12-30 18 60 16-80 14 50h80"/><circle cx="150" cy="60" r="26"/><path d="M150 46v28M136 60h28"/></svg></div>
+<div class="logo">UTI · Controle</div>
+<h1>Bom dia,<br>equipe!</h1><div class="d">Quinta-feira, 10 de dezembro</div>
+<div class="clock">08:12</div><div class="d">Plantão diurno · 07h às 19h</div>
+<div class="stats"><div class="st"><b>18</b><span>pacientes internados</span></div><div class="st"><b>3</b><span>admissões desde ontem</span></div><div class="st"><b>2</b><span>altas previstas para hoje</span></div></div>
+<div class="msg">“Obrigado por cuidar dos nossos pacientes e das famílias deles — o seu plantão faz diferença.”</div>
+</aside>
+<main class="main">
+<h2>Quem está de plantão neste computador?</h2><p class="s">As folhas saem com a assinatura de quem for escolhido.</p>
+<div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Digite o nome ou o CRM…</div>
+<div class="lbl">Últimos neste computador</div>
+<div class="recent">
+<div class="rc on"><span class="av g-plant">HR</span><div><b>Dra Helena</b><small>Plantonista · ontem, noturno</small></div></div>
+<div class="rc"><span class="av g-coord">FA</span><div><b>Dr Fernando</b><small>Diarista · ontem, diurno</small></div></div>
+<div class="rc"><span class="av g-res">BM</span><div><b>Dr Bruno</b><small>Residente · terça</small></div></div>
+</div>
+<div class="lbl">Todos os médicos</div>
+<div class="list" id="L"></div>
+<div class="act"><span>Selecionado: <b style="color:#1b2a29">Dra Helena Ribeiro</b></span><button class="btn">Começar o plantão →</button></div>
+</main><script>
+const A=[["Ana Paula Lima","F","plant"],["Camila Rocha","F","coord"],["Juliana Costa","F","plant"],["Larissa Melo","F","res"],["Marcos Tavares","M","plant"]];
+const lab={plant:"Plantonista",coord:"Diarista",res:"Residente"};
+const ini=n=>n.split(" ").filter(w=>w.length>2).map(w=>w[0]).slice(0,2).join("");
+L.innerHTML=A.map(([n,s,g])=>`<div class="row"><span class="av g-${g}">${ini(n)}</span><b>${s==="F"?"Dra":"Dr"} ${n.split(" ")[0]}</b><small>${n}</small><span class="tag t-${g}">${lab[g]}</span></div>`).join("")
++`<div class="row add"><span class="av">+</span>Outro médico ou residente — digitar nome e CRM</div>`;
+</script></body></html>

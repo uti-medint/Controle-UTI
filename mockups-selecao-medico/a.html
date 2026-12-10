@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+body{background:radial-gradient(1200px 600px at 15% 0%,#fff3cf 0%,rgba(255,243,207,0) 60%),radial-gradient(900px 600px at 100% 100%,#d6efe9 0%,rgba(214,239,233,0) 60%),#f4f8f6;min-height:100vh;padding:34px}
+.card{width:1040px;margin:auto;background:#fff;border-radius:24px;box-shadow:0 24px 70px rgba(15,40,36,.16);padding:32px 40px 28px}
+.top{display:flex;align-items:center;gap:16px}.top h1{margin:0;font-size:28px;letter-spacing:-.02em}.top p{margin:2px 0 0;color:var(--muted)}
+.when{margin-left:auto;text-align:right;color:var(--muted);font-size:14px}.when b{display:block;color:#1b2a29;font-size:15px}
+.bar{display:flex;gap:12px;margin:22px 0 6px;align-items:center}.bar .search{flex:1}
+.flt{display:flex;gap:6px}.flt span{padding:9px 14px;border-radius:10px;font-size:14px;font-weight:600;color:var(--muted);border:1.5px solid var(--line)}.flt span.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.sec{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:20px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.m{border:1.5px solid #e3eae8;border-radius:16px;padding:16px 10px 14px;text-align:center;position:relative;background:#fff;box-shadow:0 1px 2px rgba(10,40,35,.04)}
+.m .av{width:58px;height:58px;font-size:20px;margin-bottom:9px}
+.m b{display:block;font-size:15px}.m small{display:block;color:var(--muted);font-size:12px;margin:2px 0 7px}
+.m.on{border-color:var(--accent);background:#f2faf8;box-shadow:0 0 0 4px #d7efe9}
+.m.on:after{content:"✓";position:absolute;top:9px;right:10px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;line-height:22px;font-weight:800}
+.m.out{border-style:dashed;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--accent)}
+.m.out .plus{width:58px;height:58px;border-radius:50%;border:2px dashed #9cc7bd;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:9px}
+.foot{display:flex;align-items:center;gap:16px;margin-top:24px;padding-top:18px;border-top:1px solid #e7eceb}
+.foot .who{font-size:15px;color:var(--muted)}.foot .who b{color:#1b2a29}
+.foot .btn{margin-left:auto}
+</style></head><body><div class="card">
+<div class="top"><div><h1>Bom dia! Quem está de plantão?</h1><p>Toque no seu cartão. As folhas saem com a assinatura de quem for escolhido aqui.</p></div>
+<div class="when"><b>Quinta-feira, 10 de dezembro</b>08:12</div></div>
+<div class="bar"><div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Buscar pelo nome…</div>
+<div class="flt"><span class="on">Todos</span><span>Plantonistas</span><span>Diaristas</span><span>Residentes</span></div></div>
+<div class="sec">Plantonistas</div>
+<div class="grid" id="g1"></div>
+<div class="sec">Diaristas e residentes</div>
+<div class="grid" id="g2"></div>
+<div class="foot"><div class="who">Selecionado: <b>Dra Helena Ribeiro</b> · Médica Plantonista</div><button class="btn ghost">Cancelar</button><button class="btn">Continuar →</button></div>
+</div><script>
+const P=[["Helena Ribeiro","F","plant"],["Marcos Tavares","M","plant"],["Ana Paula Lima","F","plant"],["Ricardo Nunes","M","plant"],["Juliana Costa","F","plant"]];
+const Q=[["Fernando Alves","M","coord"],["Camila Rocha","F","coord"],["Bruno Martins","M","res"],["Larissa Melo","F","res"]];
+const lab={plant:["Plantonista","Plantonista"],coord:["Diarista","Diarista"],res:["Residente","Residente"]};
+const ini=n=>n.split(" ").filter(w=>w.length>2).map(w=>w[0]).slice(0,2).join("");
+const card=([n,s,g],on)=>`<div class="m${on?" on":""}"><span class="av g-${g}">${ini(n)}</span><b>${s==="F"?"Dra":"Dr"} ${n.split(" ")[0]}</b><small>${n}</small><span class="tag t-${g}">${lab[g][0]}</span></div>`;
+g1.innerHTML=P.map((p,i)=>card(p,i===0)).join("");
+g2.innerHTML=Q.map(p=>card(p)).join("")+`<div class="m out"><div class="plus">+</div><b>Outro médico</b><small>digitar nome e CRM</small></div>`;
+</script></body></html>
