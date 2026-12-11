@@ -4762,6 +4762,25 @@ function nptGerar(id){
   toast(st==="ok"?"Parecer gerado e NPT incluída na conduta da evolução do turno":st==="impressa"?"Parecer gerado. A evolução do turno já foi impressa: acrescente a NPT na conduta, se precisar":"Parecer gerado. A NPT entra na conduta quando a evolução do turno for aberta");
   renderNpt();
 }
+/* exclui um cálculo de NPT feito por engano (qualquer um, não só o último): some do histórico,
+   o parecer gerado por ele sai do Parecer médico e a linha sai da conduta da evolução (se ela ainda não foi impressa) */
+function nptExcluir(id,c){
+  const quando=new Date(c.ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
+  const ev=c.cond&&EVO_DOCS[c.cond], imp=!!(ev&&ev.impresso);
+  if(!confirm(`Excluir o cálculo de NPT de ${quando}?\n\nSerá apagado também:\n• o parecer de Nutrição Parenteral gerado por ele (Parecer médico)`
+    +(ev?(imp?"\n\nA evolução em que a NPT entrou na conduta já foi impressa: a linha continua nela; corrija a folha se precisar.":"\n• a linha da NPT na conduta da evolução do turno"):"")
+    +"\n\nNão dá para desfazer.")) return;
+  const doc=nptDoc(id,false); if(!doc) return;
+  c.excluido=Date.now(); c.excluidoPor=EVO.eu||netUser||"";
+  if(c.parTs&&parRec(c.parTs)){ SHARED.par=SHARED.par.filter(x=>x.ts!==c.parTs); if(parState.cur===c.parTs) parState.cur=null; }
+  if(ev&&!imp&&ev.conduta&&c.conduta){
+    const L=String(ev.conduta.livre||"").split("\n"), k=L.findIndex(x=>x.trim()===String(c.conduta).trim());
+    if(k>=0){ L.splice(k,1); ev.conduta.livre=L.join("\n").trim(); evoDocSave(ev); }
+  }
+  evoDocSave(doc); save();
+  if(nptState.ult===c.ts) nptState.ult=0;
+  nptState.f=nptVazio(id); toast("Cálculo de NPT excluído"); renderNpt();
+}
 function renderNpt(){
   const root=$("#nptApp"), old=root.querySelector(".cwrap"), st=old?old.scrollTop:0; root.innerHTML="";
   root.append(el("header",{class:"top"},el("button",{class:"btn",type:"button",onclick:()=>showView("hub")},"← Menu"),el("h1",{},"Cálculo de NPT"),el("div",{class:"spacer"}),el("span",{class:"saved netmsg"}),
@@ -4819,7 +4838,7 @@ function renderNpt(){
           el("b",{style:"flex:1"},`${new Date(c.ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})} · ${calcs.indexOf(c)===0?"Início":"Ajuste"}`),
           el("button",{class:"btn small no-mobile",type:"button",onclick:()=>parPrint(nptParRec(id,c))},"Imprimir parecer"),
           parRec(c.parTs)?el("button",{class:"btn small",type:"button",onclick:()=>{ VOLTA=null; parAbrir(c.parTs); showView("par"); }},"Abrir no Parecer médico"):null,
-          ult?el("button",{class:"btn small",type:"button",title:"Apaga este cálculo do histórico (o parecer já gerado continua no Parecer médico)",onclick:()=>{ if(!confirm("Excluir este cálculo do histórico da NPT? O parecer já gerado continua no Parecer médico.")) return; c.excluido=Date.now(); evoDocSave(nptDoc(id,false)); nptState.f=nptVazio(id); renderNpt(); }},"Excluir"):null),
+          el("button",{class:"btn small danger",type:"button",title:"Exclui este cálculo (feito por engano), o parecer gerado por ele e a linha da NPT na conduta",onclick:()=>nptExcluir(id,c)},"Excluir")),
         el("div",{class:"hint",style:"margin-top:4px"},`VET ${nptN(evoNum(c.kcal))} kcal/kg/dia (${nptN(r.pct)}%) · proteína ${nptN(evoNum(c.prot),2)} g/kg/dia · lipídios ${nptN(evoNum(c.lip))}% · AA 10% ${nptN(evoNum(c.aa)||0)} mL · lipídios 20% ${nptN(evoNum(c.lp)||0)} mL · glicose 50% ${nptN(evoNum(c.gl)||0)} mL · ${nptN(r.vol,0)} mL/24h`)));
     });
     inner.append(h);
