@@ -705,6 +705,87 @@ html.noite .hub-card,html.noite .hub-sm,html.noite .modal,html.noite .bv-card,ht
 .bv-alt{font-size:14px;color:var(--muted)}.bv-alt button{border:0;background:none;color:var(--accent);font-weight:600;text-decoration:underline;padding:0}
 .bv-foot{margin-top:20px;padding-top:14px;border-top:1px solid #e7eceb;font-size:13.5px;color:#7d8e8b;font-style:italic;text-align:center}
 @media(max-width:700px){.bv-opts{grid-template-columns:1fr}.bv-card{padding:24px 20px}}
+/* login geral: tela "Quem está de plantão" (faixa à esquerda + lista à direita; escura no plantão noturno) */
+.bvx{position:fixed;inset:0;z-index:150;display:grid;grid-template-columns:400px minmax(0,1fr);background:var(--bx-bg);color:var(--bx-ink);
+  --bx-bg:#f4f8f6;--bx-card:#fff;--bx-line:#e1e9e6;--bx-ink:#1b2a29;--bx-muted:#5f716f;--bx-acc:#0f6b5e;--bx-acc-ink:#fff;--bx-ring:#d7efe9;--bx-soft:#f2faf8;--bx-letter:#f6faf9;--bx-sh:0 8px 24px rgba(10,40,35,.06)}
+.bvx.noite{--bx-bg:#16242f;--bx-card:#1d2e3b;--bx-line:#2a4050;--bx-ink:#e6efed;--bx-muted:#94aaa6;--bx-acc:#ffe7a3;--bx-acc-ink:#14232f;--bx-ring:rgba(255,231,163,.16);--bx-soft:#233746;--bx-letter:#192a36;--bx-sh:none}
+.bvx button{font-family:inherit;cursor:pointer}
+.bvx [hidden]{display:none!important}
+.bvx-side{position:relative;overflow:hidden auto;color:#fff;padding:34px 34px 28px;display:flex;flex-direction:column;background:linear-gradient(150deg,#0b4f46 0%,#0f6b5e 55%,#1a8270 100%)}
+.bvx.noite .bvx-side{background:radial-gradient(500px 400px at 80% 0%,#2c4a6b 0%,rgba(44,74,107,0) 70%),radial-gradient(500px 500px at 0% 100%,#0f6b5e 0%,rgba(15,107,94,0) 65%),#14232f;border-right:1px solid #24384a}
+.bvx-side>*{position:relative}
+.bvx-side>.bvx-art{position:absolute;left:0;right:0;bottom:84px;opacity:.13;pointer-events:none}
+.bvx-art svg{width:100%;height:110px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.bvx-side>.bvx-stars{position:absolute;inset:0;pointer-events:none}.bvx-stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff}
+.bvx-logo{font-weight:800;font-size:14px;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
+.bvx-logo img{display:block;max-height:42px;max-width:160px;background:#fff;border-radius:10px;padding:5px 9px}
+.bvx-hero{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin-top:34px;background:linear-gradient(135deg,#ffe29a,#ffc75a)}
+.bvx-hero svg{width:30px;height:30px;fill:none;stroke:#8a5a00;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bvx.noite .bvx-hero{background:linear-gradient(135deg,#2f4f73,#1d3550);box-shadow:0 0 40px rgba(255,231,163,.2)}.bvx.noite .bvx-hero svg{fill:#ffe7a3;stroke:#ffe7a3}
+.bvx-side h1{font-family:Manrope,"Segoe UI",Roboto,sans-serif;font-size:38px;line-height:1.1;letter-spacing:-.025em;margin:16px 0 8px;font-weight:800;color:#fff}
+.bvx-side h1 span{display:block}
+.bvx-d{font-size:15.5px;opacity:.85}
+.bvx-clock{font-size:52px;font-weight:300;letter-spacing:-.03em;margin:18px 0 2px;font-variant-numeric:tabular-nums;line-height:1.1}
+.bvx-stats{display:grid;gap:9px;margin-top:22px}
+.bvx-st{display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 16px}
+.bvx-st b{font-size:24px;min-width:34px;font-variant-numeric:tabular-nums}.bvx-st span{font-size:14.5px;opacity:.92}
+.bvx.noite .bvx-st{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}.bvx.noite .bvx-st b{color:#ffe7a3}
+.bvx-msg{margin-top:auto;padding-top:24px;font-size:14px;opacity:.78;font-style:italic;line-height:1.5}
+.bvx-main{overflow-y:auto}
+.bvx-in{max-width:980px;margin:0 auto;padding:34px 48px 0;min-height:100%;display:flex;flex-direction:column}
+.bvx-in h2{margin:0;font-family:Manrope,"Segoe UI",Roboto,sans-serif;font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--bx-ink)}
+.bvx-s{margin:4px 0 16px;color:var(--bx-muted);font-size:15px}
+.bvx-search{width:100%;border:1.5px solid var(--bx-line);border-radius:12px;padding:12px 14px 12px 42px;font-size:15.5px;color:var(--bx-ink);background:var(--bx-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a9a97' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat 14px center/18px;outline:none}
+.bvx-search:focus{border-color:var(--bx-acc);box-shadow:0 0 0 3px var(--bx-ring)}.bvx-search::placeholder{color:var(--bx-muted)}
+.bvx-lbl{display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--bx-muted);margin:20px 0 10px}
+.bvx-lbl i{font-style:normal;text-transform:none;letter-spacing:0;font-weight:500}
+.bvx-rec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.bvx-rc{display:flex;align-items:center;gap:13px;text-align:left;background:var(--bx-card);border:1.5px solid var(--bx-line);border-radius:16px;padding:13px 15px;box-shadow:var(--bx-sh);position:relative;color:var(--bx-ink);transition:border-color .15s}
+.bvx-rc:hover,.bvx-row:hover,.bvx-add:hover{border-color:var(--bx-acc)}
+.bvx-rc b{display:block;font-size:16px}.bvx-rc small{display:block;color:var(--bx-muted);font-size:12.5px;line-height:1.35}
+.bvx-rc .bvx-av{width:48px;height:48px;font-size:17px}
+.bvx-rc.on,.bvx-row.on,.bvx-add.on{border-color:var(--bx-acc);box-shadow:0 0 0 4px var(--bx-ring)}
+.bvx-rc.on:after,.bvx-row.on:after{content:"✓";position:absolute;top:8px;right:10px;width:20px;height:20px;border-radius:50%;background:var(--bx-acc);color:var(--bx-acc-ink);font-size:12px;line-height:20px;text-align:center;font-weight:800}
+.bvx-list{background:var(--bx-card);border:1.5px solid var(--bx-line);border-radius:16px;overflow:hidden;columns:2;column-gap:0;column-rule:1px solid var(--bx-line)}
+.bvx-grp{break-inside:avoid}
+.bvx-letter{font-size:12px;font-weight:800;color:var(--bx-acc);padding:7px 16px 3px;background:var(--bx-letter)}
+.bvx-row{display:flex;width:100%;align-items:center;gap:12px;text-align:left;padding:9px 40px 9px 16px;border:1.5px solid transparent;border-bottom-color:var(--bx-line);background:none;color:var(--bx-ink);position:relative;border-radius:0}
+.bvx-row.on{border-radius:10px;background:var(--bx-soft)}
+.bvx-row.on:after{top:50%;margin-top:-10px}
+.bvx-row b{display:block;font-size:15px}.bvx-row small{color:var(--bx-muted);font-size:12.5px}
+.bvx-row .bvx-av{width:36px;height:36px;font-size:13px}.bvx-row .bvx-tag{margin-left:auto}
+.bvx-av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;color:#fff;flex:none;letter-spacing:.02em}
+.bvx-av.plant{background:linear-gradient(135deg,#1a8270,#0b4f46)}.bvx-av.coord{background:linear-gradient(135deg,#3f6fa8,#24466f)}.bvx-av.res{background:linear-gradient(135deg,#c98a2b,#9a5f12)}
+.bvx-tag{font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.bvx-tag.plant{background:#e1f0ed;color:#0f6b5e}.bvx-tag.coord{background:#e3ecf7;color:#2c5282}.bvx-tag.res{background:#fbf0dc;color:#8a5a0b}
+.bvx.noite .bvx-tag.plant{background:rgba(26,130,112,.25);color:#8fd8c8}.bvx.noite .bvx-tag.coord{background:rgba(63,111,168,.25);color:#a9c6ec}.bvx.noite .bvx-tag.res{background:rgba(201,138,43,.22);color:#f0c27a}
+.bvx-add{display:flex;width:100%;align-items:center;gap:12px;margin-top:10px;padding:11px 16px;border:1.5px dashed var(--bx-line);border-radius:14px;background:none;color:var(--bx-acc);font-weight:600;font-size:15px;text-align:left}
+.bvx-add>span{width:36px;height:36px;border-radius:50%;background:var(--bx-soft);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.bvx-outro{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.bvx-outro .txt{background:var(--bx-card);color:var(--bx-ink);border-color:var(--bx-line)}
+.bvx-vazio{padding:16px;color:var(--bx-muted);font-size:14px}
+.bvx-go{position:sticky;bottom:0;margin-top:auto;padding:22px 0 18px;display:flex;align-items:flex-end;gap:10px 16px;flex-wrap:wrap;background:linear-gradient(rgba(0,0,0,0),var(--bx-bg) 22px)}
+.bvx-gol{flex:1;min-width:280px;display:grid;gap:8px}.bvx-gob{display:flex;gap:10px;align-items:center}
+.bvx-go .sel{color:var(--bx-muted);font-size:14px}.bvx-go .sel b{color:var(--bx-ink)}
+.bvx-turno{display:flex;gap:8px;flex-wrap:wrap}
+.bvx-t{display:flex;align-items:center;gap:9px;text-align:left;border:1.5px solid var(--bx-line);background:var(--bx-card);color:var(--bx-ink);border-radius:12px;padding:7px 12px}
+.bvx-t b{display:block;font-size:14px}.bvx-t small{display:block;font-size:12px;color:var(--bx-muted)}
+.bvx-t .ic{display:inline-flex;gap:1px;color:var(--bx-acc)}.bvx-t .ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.bvx-t.on{border-color:var(--bx-acc);background:var(--bx-soft);box-shadow:0 0 0 3px var(--bx-ring)}
+.bvx-go .btn{border-radius:12px;padding:13px 26px;font-size:16px;font-weight:700}
+.bvx-go .btn.primary{background:var(--bx-acc);border-color:var(--bx-acc);color:var(--bx-acc-ink)}
+.bvx.noite .bvx-go .btn:not(.primary){background:transparent;color:var(--bx-ink);border-color:var(--bx-line)}
+.bvx-err{color:#c0392b;font-weight:600;font-size:14px;margin:0;width:100%}.bvx.noite .bvx-err{color:#ff9b8a}
+.bvx-foot{font-size:12.5px;color:var(--bx-muted);font-style:italic;width:100%}
+@media(max-width:1100px){.bvx{grid-template-columns:330px minmax(0,1fr)}.bvx-side{padding:28px 24px}.bvx-side h1{font-size:32px}.bvx-in{padding:28px 28px 0}}
+@media(max-width:860px){
+  .bvx{display:block;overflow-y:auto}.bvx-main{overflow:visible}
+  .bvx-side{padding:20px 20px 18px}.bvx-hero,.bvx-clock,.bvx-msg,.bvx-side>.bvx-art{display:none}
+  .bvx-side h1{font-size:26px;margin:10px 0 4px}.bvx-side h1 span{display:inline}
+  .bvx-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}.bvx-st{flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px}.bvx-st span{font-size:12.5px}
+  .bvx-in{padding:20px 16px 0}.bvx-rec{grid-template-columns:1fr}.bvx-list{columns:1}
+  .bvx-go{position:static;background:none;padding-top:18px}.bvx-gob{width:100%}.bvx-gob .btn{flex:1}}
+@media print{.bvx{display:none!important}}
 </style>
 </head>
 <body>
@@ -5341,9 +5422,148 @@ const EVO_IC={
   lua:'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'
 };
 
+/* ---- login geral: últimos médicos que entraram neste computador (para aparecerem no topo da escolha) ---- */
+function evoRecKey(){ return "evo_recentes_"+EVO.email; }
+function evoRecGet(){
+  let r=[]; try{ r=JSON.parse(localStorage.getItem(evoRecKey())||"[]")||[]; }catch(e){}
+  if(!r.length){ try{ const q=JSON.parse(localStorage.getItem(evoQuemKey())||"null"); if(q&&q.k) r=[{k:q.k,ts:q.ts||Date.now()}]; }catch(e){} }   /* primeira vez: aproveita quem já estava escolhido */
+  return r.filter(x=>x&&x.k&&evoPerfil(x.k)&&!evoPerfil(x.k).inativo);
+}
+function evoRecAdd(k,turno){
+  const r=evoRecGet().filter(x=>x.k!==k); r.unshift({k,ts:Date.now(),turno});
+  try{ localStorage.setItem(evoRecKey(),JSON.stringify(r.slice(0,8))); }catch(e){}
+}
+function evoRecQuando(x){
+  const d=new Date(x.ts), h=new Date(); h.setHours(0,0,0,0); const d0=new Date(d); d0.setHours(0,0,0,0);
+  const dias=Math.round((h-d0)/864e5);
+  const dia=dias<=0?"hoje":dias===1?"ontem":dias<7?d.toLocaleDateString("pt-BR",{weekday:"long"}).replace(/-feira$/,""):d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+  const t={diurno:"diurno",noturno:"noturno","24h":"24 horas"}[x.turno];
+  return dia+(t?", "+t:"");
+}
+function evoIniciais(nome){ const w=String(nome||"").trim().split(/\s+/), f=w.filter((p,i)=>i===0||p.length>2); return ((f[0]||"")[0]+(f.length>1?f[f.length-1][0]:"")).toUpperCase(); }
+
+function evoTelaPlantao(trocar){
+  const now=new Date(), h=now.getHours(), op=evoOpcoesTurno(now), noite=op.periodo==="noite";
+  const saud=h<5?"Boa noite":h<12?"Bom dia":h<18?"Boa tarde":"Boa noite";
+  const ocup=evoOcupados();
+  const ontem=(()=>{ const x=new Date(); x.setDate(x.getDate()-1); return new Date(x-x.getTimezoneOffset()*60000).toISOString().slice(0,10); })();
+  const adm=ocup.filter(b=>b.admissao&&b.admissao>=ontem).length, alta=ocup.filter(b=>pfOf(b).alta==="24").length;
+  let esc0=op.ops[0].id; { const t=evoTurnoGet(); if(trocar&&t&&op.ops.some(o=>o.id===t.tipo)) esc0=t.tipo; }
+  const meds=evoMedicos(), porK={}; meds.forEach(m=>porK[m.k]=m.p);
+  const rec=evoRecGet().filter(x=>porK[x.k]).slice(0,3), recK=rec.map(x=>x.k);
+  let selK=EVO.eu&&porK[EVO.eu]?EVO.eu:(rec[0]?rec[0].k:"");
+  const lab={coord:"Diarista",res:"Residente",plant:"Plantonista"}, grp=p=>lab[p.grupo]?p.grupo:"plant";
+  const busca=(k,p)=>norm([p.nome,p.curto,evoQuem(k),p.crm].join(" "));
+  const av=(p,c)=>el("span",{class:"bvx-av "+grp(p)+(c?" "+c:"")},evoIniciais(p.nome));
+
+  /* lado esquerdo: saudação, relógio e o resumo do plantão */
+  const dataExt=now.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+  const relogio=el("div",{class:"bvx-clock"});
+  const tic=()=>{ relogio.textContent=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}); };
+  const st=(n,t)=>el("div",{class:"bvx-st"},el("b",{},String(n)),el("span",{},t));
+  const stars=el("div",{class:"bvx-stars"});
+  if(noite){ let s=""; for(let i=0;i<45;i++) s+=`<i style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*42).toFixed(1)}%;opacity:${(.15+Math.random()*.5).toFixed(2)}"></i>`; stars.innerHTML=s; }
+  const side=el("aside",{class:"bvx-side"},stars,
+    el("div",{class:"bvx-art",html:'<svg viewBox="0 0 400 110" preserveAspectRatio="none"><path d="M0 64h128l13-31 17 64 17-82 15 49h210"/></svg>'}),
+    el("div",{class:"bvx-logo"},SHARED.logo?el("img",{src:SHARED.logo,alt:""}):"UTI · Controle"),
+    el("div",{class:"bvx-hero",html:noite?EVO_IC.lua:EVO_IC.sol}),
+    el("h1",{},saud+", ",el("span",{},"equipe!")),
+    el("div",{class:"bvx-d"},dataExt.charAt(0).toUpperCase()+dataExt.slice(1)),
+    relogio,el("div",{class:"bvx-d"},noite?"Plantão noturno · 19h às 07h":"Plantão diurno · 07h às 19h"),
+    el("div",{class:"bvx-stats"},st(ocup.length,"pacientes internados"),st(adm,adm===1?"admissão desde ontem":"admissões desde ontem"),st(alta,alta===1?"alta prevista para hoje":"altas previstas para hoje")),
+    el("div",{class:"bvx-msg"},noite?"“A noite na UTI pede cuidado e atenção — e a equipe conta com você. Bom plantão!”"
+      :"“Obrigado por cuidar dos nossos pacientes e das famílias deles — o seu plantão faz diferença.”"));
+
+  /* lado direito: busca, últimos deste computador, demais em ordem alfabética, outro médico */
+  const recBox=el("div",{class:"bvx-rec"},rec.map(x=>{ const p=porK[x.k];
+    return el("button",{type:"button",class:"bvx-rc","data-k":x.k,"data-q":busca(x.k,p),onclick:()=>escolhe(x.k)},av(p),
+      el("div",{},el("b",{},evoQuem(x.k)),el("small",{},lab[grp(p)]+" · "+evoRecQuando(x)))); }));
+  const recSec=el("div",{},el("div",{class:"bvx-lbl"},"Últimos neste computador",el("i",{},"toque para escolher")),recBox);
+  if(!rec.length) recSec.hidden=true;
+  const resto=meds.filter(m=>!recK.includes(m.k)).sort((a,b)=>a.p.nome.localeCompare(b.p.nome,"pt-BR"));
+  const lista=el("div",{class:"bvx-list"}), grupos={};
+  resto.forEach(({k,p})=>{
+    const L=norm(p.nome).charAt(0).toUpperCase()||"#";
+    if(!grupos[L]){ grupos[L]=el("div",{class:"bvx-grp"},el("div",{class:"bvx-letter"},L)); lista.append(grupos[L]); }
+    grupos[L].append(el("button",{type:"button",class:"bvx-row","data-k":k,"data-q":busca(k,p),onclick:()=>escolhe(k)},av(p),
+      el("div",{},el("b",{},evoQuem(k)),el("small",{},p.nome)),el("span",{class:"bvx-tag "+grp(p)},lab[grp(p)])));
+  });
+  const vazio=el("div",{class:"bvx-vazio",hidden:""},"Ninguém com esse nome ou CRM. Use “Outro médico ou residente” abaixo.");
+  const listaSec=el("div",{},el("div",{class:"bvx-lbl"},rec.length?"Demais médicos":"Médicos",el("i",{},"em ordem alfabética")),lista,vazio);
+  if(!resto.length) listaSec.hidden=true;
+
+  const oNome=el("input",{class:"txt",placeholder:"Nome completo do médico",style:"flex:1;min-width:220px"}), oCrm=el("input",{class:"txt",placeholder:"CRM-GO",inputmode:"numeric",style:"max-width:120px"});
+  const oSexo=el("select",{class:"txt",style:"max-width:100px"},el("option",{value:"M"},"Dr"),el("option",{value:"F"},"Dra"));
+  const oGrupo=el("select",{class:"txt",style:"max-width:160px"},el("option",{value:"plant"},"Plantonista"),el("option",{value:"res"},"Residente"),el("option",{value:"coord"},"Diarista"));
+  if(EVO.soRes) oGrupo.value="res";
+  const outroBox=el("div",{class:"bvx-outro",style:"display:none"},oSexo,oNome,oCrm,oGrupo);
+  const addBtn=el("button",{type:"button",class:"bvx-add","data-k":"__outro",onclick:()=>{ escolhe("__outro"); oNome.focus(); }},el("span",{},"+"),"Outro médico ou residente — digitar nome e CRM");
+
+  const q=el("input",{class:"bvx-search",type:"search",placeholder:"Digite o nome ou o CRM…",autocomplete:"off","aria-label":"Buscar médico"});
+  const filtra=()=>{
+    const t=norm(q.value); let vis=0;
+    ov.querySelectorAll(".bvx-rc,.bvx-row").forEach(b=>{ const ok=!t||b.dataset.q.includes(t); b.hidden=!ok; if(ok) vis++; });
+    recSec.hidden=!rec.length||![...recBox.children].some(b=>!b.hidden);
+    Object.values(grupos).forEach(g=>{ g.hidden=![...g.querySelectorAll(".bvx-row")].some(b=>!b.hidden); });
+    lista.hidden=!Object.values(grupos).some(g=>!g.hidden); vazio.hidden=!(t&&!vis);
+    if(!resto.length) listaSec.hidden=!(t&&!vis);
+    return vis;
+  };
+  q.addEventListener("input",filtra);
+  q.addEventListener("keydown",e=>{ if(e.key!=="Enter") return; e.preventDefault();
+    const vis=[...ov.querySelectorAll(".bvx-rc,.bvx-row")].filter(b=>!b.hidden); if(vis.length===1) escolhe(vis[0].dataset.k); });
+
+  /* tipo de plantão: fica na barra de baixo, sempre à vista junto do botão */
+  const icTurno=o=>(o.ic==="sol"?EVO_IC.sol:o.ic==="lua"?EVO_IC.lua:o.ic==="solua"?EVO_IC.sol+EVO_IC.lua:EVO_IC.lua+EVO_IC.sol);
+  const cards=op.ops.map(o=>el("button",{type:"button",class:"bvx-t"+(o.id===esc0?" on":""),"data-id":o.id,"aria-pressed":String(o.id===esc0),title:o.x,onclick:()=>{
+      esc0=o.id; ov.querySelectorAll(".bvx-t").forEach(b=>{ const on=b.dataset.id===esc0; b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on)); });
+    }},el("span",{class:"ic",html:icTurno(o)}),el("span",{},el("b",{},o.t),el("small",{},o.h))));
+  const errQ=el("p",{class:"bvx-err"}), selTxt=el("span",{class:"sel"});
+  const go=el("button",{class:"btn primary",type:"button",onclick:()=>{
+    const o=op.ops.find(x=>x.id===esc0);
+    if(!selK){ errQ.textContent="Escolha quem está de plantão neste computador."; return; }
+    if(selK==="__outro"){
+      const nm=oNome.value.trim().replace(/\s+/g," "); if(nm.split(" ").length<2){ errQ.textContent="Digite o nome completo do médico."; oNome.focus(); return; }
+      if(!/^\d{3,7}$/.test(oCrm.value.trim())){ errQ.textContent="Digite o número do CRM (só números)."; oCrm.focus(); return; }
+      const k="outro_"+uid(), D=evoData("usr:perfis");
+      D.perfis[k]={nome:nm.split(" ").map(w=>/^(de|da|do|dos|das|e)$/i.test(w)?w.toLowerCase():w.charAt(0).toUpperCase()+w.slice(1)).join(" "),curto:nm.split(" ")[0].replace(/^./,m=>m.toUpperCase()),sexo:oSexo.value,grupo:oGrupo.value,crm:oCrm.value.trim(),rqe:"",outro:true,diarista:oGrupo.value==="coord"};
+      evoHist("usr:perfis",`Médico incluído pela tela de plantão: ${D.perfis[k].nome} (CRM ${D.perfis[k].crm})`); save(); selK=k;
+    }
+    evoQuemSet(selK,o.fim); evoRecAdd(selK,o.id);
+    try{ localStorage.setItem(evoTurnoKey(),JSON.stringify({tipo:o.id,t:o.t,fim:o.fim,ts:Date.now()})); }catch(e){}
+    if(!EVO.arq){ EVO.evoKey=""; EVO.destrava=""; }    /* plantão novo: não deixa aberta a evolução do plantão anterior */
+    const nm=evoTratamento(); $("#hubUser").textContent=nm; $("#userInfo").textContent=nm; evoUlt=Date.now();
+    ov.remove(); if(view==="evo") renderEvo();
+  }});
+  function escolhe(k){
+    selK=k; errQ.textContent="";
+    ov.querySelectorAll(".bvx-rc,.bvx-row,.bvx-add").forEach(b=>{ const on=b.dataset.k===selK; b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on)); });
+    outroBox.style.display=selK==="__outro"?"":"none";
+    const p=selK&&selK!=="__outro"?porK[selK]:null;
+    selTxt.replaceChildren(...(p?["Selecionado: ",el("b",{},(p.sexo==="F"?"Dra ":"Dr ")+p.nome)," · "+lab[grp(p)]]:selK==="__outro"?["Selecionado: ",el("b",{},"outro médico")," — preencha nome e CRM"]:["Escolha o seu nome na lista"]));
+    go.textContent=trocar?"Confirmar →":p?"Começar o plantão como "+evoQuem(selK)+" →":"Começar o plantão →";
+  }
+
+  const main=el("main",{class:"bvx-main"},el("div",{class:"bvx-in"},
+    el("h2",{},"Quem está de plantão neste computador?"),
+    el("p",{class:"bvx-s"},"Médico ou residente. As folhas saem com a assinatura de quem for escolhido aqui."),
+    q,recSec,listaSec,addBtn,outroBox,
+    el("div",{class:"bvx-go"},
+      el("div",{class:"bvx-gol"},selTxt,el("div",{class:"bvx-turno",role:"group","aria-label":"Tipo de plantão"},cards)),
+      el("div",{class:"bvx-gob"},trocar&&evoQuemAtivo()?el("button",{class:"btn",type:"button",onclick:()=>ov.remove()},"Cancelar"):null,go),errQ,
+      el("div",{class:"bvx-foot"},"Depois de 1 hora sem uso, o site desconecta e pede login de novo."))));
+
+  const ov=el("div",{class:"bvx no-inv "+(noite?"noite":"dia"),id:"bvOv",role:"dialog","aria-modal":"true","aria-label":"Quem está de plantão"},side,main);
+  document.body.append(ov);
+  tic(); const iv=setInterval(()=>{ if(!ov.isConnected) clearInterval(iv); else tic(); },15000);
+  escolhe(selK);
+  (selK?go:q).focus({preventScroll:true});
+}
+
 /* ---- boas-vindas (primeiro acesso do dia, ou quando o plantão escolhido já terminou) ---- */
 function evoBoasVindas(trocar){
   const old=document.getElementById("bvOv"); if(old) old.remove();
+  if(EVO.compart) return evoTelaPlantao(trocar);   /* login geral: tela de escolha do médico */
   const now=new Date(), h=now.getHours(), op=evoOpcoesTurno(now), noite=op.periodo==="noite";
   const saud=h<5?"Boa noite":h<12?"Bom dia":h<18?"Boa tarde":"Boa noite";
   const p=EVO.perfil||{}, f=evoFem(), vind=p.generico?"bem-vindo(a)":(f?"bem-vinda":"bem-vindo");
