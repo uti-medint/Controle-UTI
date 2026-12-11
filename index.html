@@ -800,6 +800,49 @@ html.noite #loginOv .btn:not(.primary){background:transparent;border-color:#2e45
   .bvx-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}.bvx-st{flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px}.bvx-st span{font-size:12.5px}
   .bvx-in{padding:20px 16px 0}.bvx-rec{grid-template-columns:1fr}.bvx-list{columns:1}
   .bvx-go{position:static;background:none;padding-top:18px}.bvx-gob{width:100%}.bvx-gob .btn{flex:1}}
+/* avisos na entrada do plantão (só médicos): mesma faixa da tela "Quem está de plantão"; um aviso por vez, avança pelo botão */
+.avx-steps{display:grid;gap:8px;margin-top:26px}
+.avx-stp{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;font-size:14.5px;line-height:1.3;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);opacity:.75;color:#fff;text-align:left}
+.avx-stp i{width:24px;height:24px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:800;background:rgba(255,255,255,.16)}
+.avx-stp small{margin-left:auto;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;opacity:.7;padding-left:6px}
+.avx-stp.on{opacity:1;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35)}.avx-stp.on i{background:#ffe29a;color:#6b4500}
+.avx-stp.ok{opacity:.6}.avx-stp.ok i{background:#8fd8c8;color:#0b4f46}
+.bvx.noite .avx-stp.on i{background:#ffe7a3;color:#14232f}
+.avx-note{margin-top:auto;padding-top:24px;font-size:13px;opacity:.72;line-height:1.5}
+#avxOv .bvx-in{width:100%}
+.avx-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--bx-muted);font-size:14px}
+.avx-pular{margin-left:auto;background:none;border:0;color:var(--bx-acc);font-weight:600;font-size:14px;padding:4px 0}
+.avx-badge{display:inline-flex;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--av-c);background:var(--av-p);border-radius:999px;padding:3px 10px}
+.avx-hd{display:flex;align-items:center;gap:16px;margin:24px 0 4px}
+.avx-hd h2{margin:0!important;font-size:29px!important;line-height:1.15}
+.avx-ic{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--av-p);flex:none}
+.avx-ic svg{width:26px;height:26px;fill:none;stroke:var(--av-c);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.avx-sub{color:var(--bx-muted);font-size:16px;margin:4px 0 20px 62px}
+.avx-body{margin-left:62px;padding-bottom:8px}
+.avx-lst{display:grid;gap:8px}
+.avx-it{display:flex;align-items:center;gap:14px;background:var(--bx-card);border:1.5px solid var(--bx-line);border-radius:12px;padding:11px 14px}
+.avx-lt{font-weight:800;font-size:14px;min-width:70px}.avx-tx{font-size:15px}
+.avx-dd{margin-left:auto;font-weight:700;font-size:14px;border-radius:999px;padding:3px 11px;background:var(--av-p);color:var(--av-c);white-space:nowrap}
+.avx-mais{font-size:13.5px;color:var(--bx-muted);margin-top:4px}
+.avx-c-warn{--av-p:#fbf0dc;--av-c:#8a5a0b}.avx-c-info{--av-p:#e3ecf7;--av-c:#2c5282}.avx-c-crit{--av-p:#fde3de;--av-c:#a3301b}.avx-c-fixo{--av-p:#e1f0ed;--av-c:#0f6b5e}
+.bvx.noite .avx-c-warn{--av-p:rgba(201,138,43,.2);--av-c:#f0c27a}.bvx.noite .avx-c-info{--av-p:rgba(63,111,168,.25);--av-c:#a9c6ec}.bvx.noite .avx-c-crit{--av-p:rgba(209,69,45,.25);--av-c:#f5a594}.bvx.noite .avx-c-fixo{--av-p:rgba(26,130,112,.25);--av-c:#8fd8c8}
+.avx-img{max-width:100%;max-height:48vh;border:1.5px solid var(--bx-line);border-radius:12px;display:block;background:#fff}
+.avx-cap{font-size:13px;color:var(--bx-muted);margin:8px 2px 0}
+.avx-big{font-size:21px;font-weight:700;letter-spacing:-.01em;margin:0 0 16px;line-height:1.45}
+.avx-big b{white-space:nowrap;padding:1px 8px;border-radius:8px}.avx-big .p{background:#fde3de;color:#a3301b}.avx-big .n{background:#d9f0e3;color:#1f6b43}
+.avx-big u{text-decoration-thickness:3px;text-underline-offset:4px}
+.avx-flow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.avx-flow>div{display:grid;grid-template-columns:28px 1fr;column-gap:10px;font-size:14px}
+.avx-flow i{grid-row:span 2;width:26px;height:26px;border-radius:50%;background:var(--bx-acc);color:var(--bx-acc-ink);font-style:normal;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.avx-flow span{color:var(--bx-muted)}
+.avx-cul2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.avx-cbox{border-radius:14px;padding:14px 16px;border:1.5px solid}.avx-cbox b{display:block;font-size:17px;margin-bottom:4px}.avx-cbox span{font-size:14px;display:block}.avx-cbox em{display:block;font-size:12.5px;margin-top:8px;opacity:.8}
+.avx-cbox.pos{background:#fdf0ec;border-color:#f2c4b7;color:#8a2f1d}.avx-cbox.neg{background:#e8f5ee;border-color:#b5dcc6;color:#1f6b43}
+.avx-why{margin-top:12px;background:#e6efec;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5}
+.bvx.noite .avx-why{background:var(--bx-card)}.bvx.noite .avx-big .p,.bvx.noite .avx-cbox.pos{background:#3a2420;border-color:#5c3329;color:#f3b9a8}.bvx.noite .avx-big .n,.bvx.noite .avx-cbox.neg{background:#1c3329;border-color:#2c5541;color:#9ad9b5}
+.avx-dots{display:flex;gap:7px;align-items:center}.avx-dots i{width:9px;height:9px;border-radius:50%;background:var(--bx-line)}.avx-dots i.on{width:26px;border-radius:6px;background:var(--bx-acc)}
+.avx-go{align-items:center!important}.avx-go .avx-gob{margin-left:auto}
+@media(max-width:860px){.avx-steps,.avx-note{display:none}.avx-sub,.avx-body{margin-left:0}.avx-hd h2{font-size:23px!important}.avx-flow,.avx-cul2{grid-template-columns:1fr}.avx-go .avx-gob{margin-left:0}}
 @media print{.bvx{display:none!important}}
 </style>
 </head>
@@ -5399,7 +5442,8 @@ async function evoInit(u){
     evoIdxCarrega(); setTimeout(evoIdSync,2500); setInterval(evoIdSync,60000);
     if(EVO.oculto) return;
     evoInatividade();
-    if(EVO.compart?!evoQuemAtivo():!evoTurnoAtivo()) evoBoasVindas();
+    if(EVO.compart?!evoQuemAtivo():!evoTurnoAtivo()) evoBoasVindas()
+    else avisosEntrada();
   }catch(e){ console.error("Evolução médica:",e); EVO.on=false; }
 }
 
@@ -5548,7 +5592,7 @@ function evoTelaPlantao(trocar){
     try{ localStorage.setItem(evoTurnoKey(),JSON.stringify({tipo:o.id,t:o.t,fim:o.fim,ts:Date.now()})); }catch(e){}
     if(!EVO.arq){ EVO.evoKey=""; EVO.destrava=""; }    /* plantão novo: não deixa aberta a evolução do plantão anterior */
     const nm=evoTratamento(); $("#hubUser").textContent=nm; $("#userInfo").textContent=nm; evoUlt=Date.now();
-    ov.remove(); if(view==="evo") renderEvo();
+    ov.remove(); if(view==="evo") renderEvo(); avisosEntrada();
   }});
   function escolhe(k){
     selK=k; errQ.textContent="";
@@ -5630,7 +5674,7 @@ function evoBoasVindas(trocar){
     try{ localStorage.setItem(evoTurnoKey(),JSON.stringify({tipo:o.id,t:o.t,fim:o.fim,ts:Date.now()})); }catch(e){}
     if(!EVO.arq){ EVO.evoKey=""; EVO.destrava=""; }    /* plantão novo: não deixa aberta a evolução do plantão anterior */
     if(EVO.compart){ const nm=evoTratamento(); $("#hubUser").textContent=nm; $("#userInfo").textContent=nm; evoUlt=Date.now(); }
-    ov.remove(); if(view==="evo") renderEvo();
+    ov.remove(); if(view==="evo") renderEvo(); avisosEntrada();
   }},trocar?"Confirmar":"Começar o plantão");
   const ov=el("div",{class:"bv-ov "+(noite?"noite":"dia"),id:"bvOv",role:"dialog","aria-modal":"true","aria-label":"Boas-vindas"},
     el("div",{class:"bv-card"},
@@ -5651,6 +5695,116 @@ function evoBoasVindas(trocar){
         :noite?"Lembrete: o site desconecta após 1 hora sem uso, para proteger a sua assinatura."
         :"Bom plantão! Você pode trocar essa escolha a qualquer momento em “Trocar plantão”, na Evolução médica.")));
   document.body.append(ov); pintaMed(); go.focus();
+}
+
+/* ============ Avisos na entrada do plantão (só médicos) ============
+   Depois do "Quem está de plantão" (ou no login, se o plantão já estava escolhido), uma vez por plantão neste computador
+   para cada médico: até 4 avisos, um por vez, passando só pelo botão.
+   Automáticos (só aparecem quando há algo a mostrar; até 3): cultura multirresistente sem precaução de contato,
+   dispositivos com mais de ALERT_DIAS dias, antibiótico em D7/D10/D14 e nº de internação a conferir.
+   Fixos (em rodízio a cada plantão; sempre pelo menos 1): onde encontrar o nº de internação e registro das culturas no passômetro. */
+const AVX_IC={
+  dev:'<svg viewBox="0 0 24 24"><path d="M12 3v6"/><path d="M8 9h8l-1 5H9z"/><path d="M12 14v4a3 3 0 0 0 3 3h3"/></svg>',
+  atb:'<svg viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>',
+  mr:'<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M12 8v5M12 16v.5"/></svg>',
+  nint:'<svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/></svg>',
+  img:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="15" cy="10" r="2.5"/><path d="M16.8 11.8L19 14"/></svg>',
+  cul:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1.6"/><circle cx="14.6" cy="9" r="1.1"/><circle cx="13.4" cy="14.6" r="1.9"/><circle cx="8.6" cy="14.8" r="1"/></svg>'
+};
+const AVX_ATB_DIAS=[7,10,14];
+function avxAutomaticos(){
+  const ref=todayISO(), beds=SV.med.beds, occ=ordemLeitos(beds).filter(b=>b.nome), out=[];
+  const lb=b=>bedLabel(b,beds);
+  const mr=[]; occ.forEach(b=>{ if(precOf(b).cont) return;
+    culValidas(b.culturas||[]).filter(c=>culRes(c)==="pos"&&culEhMR(c)).forEach(c=>mr.push([lb(b),[culGermeTxt(c),culPerfilRel(c).filter(culTagMR).join(", ")].filter(Boolean).join(" · "),(c.sitio||"Cultura")+(c.data?" "+fmtDate(c.data):"")])); });
+  if(mr.length) out.push({id:"mr",cor:"crit",ic:AVX_IC.mr,tit:"Cultura multirresistente sem precaução de contato",sub:"Marque a precaução de contato no passômetro do leito.",itens:mr});
+  const dev=[]; occ.forEach(b=>devAlerts(b,ref).forEach(x=>dev.push([lb(b),x.l+(x.sit?" · "+x.sit:""),x.d+" dias"])));
+  if(dev.length) out.push({id:"dev",cor:"warn",ic:AVX_IC.dev,tit:`Dispositivos com mais de ${ALERT_DIAS} dias`,sub:"Avalie a necessidade de manter ou trocar.",itens:dev});
+  const atb=[]; occ.forEach(b=>(b.atb||[]).forEach(a=>{ const i=atbInfo(a,ref); if(a.nome&&!i.fin&&AVX_ATB_DIAS.includes(i.n)) atb.push([lb(b),a.nome,"D"+i.n]); }));
+  if(atb.length) out.push({id:"atb",cor:"info",ic:AVX_IC.atb,tit:"Antibióticos para reavaliar",sub:"Hoje é dia de reavaliação (D7, D10 ou D14): manter, descalonar ou suspender?",itens:atb});
+  const ni=[]; occ.forEach(b=>{ const v=String(((pacOf(b.id)||{}).evc||{}).nint||"").trim();
+    if(!v) ni.push([lb(b),"Sem nº de internação","não preenchido"]); else if(!evoNintFmt(v)) ni.push([lb(b),"“"+v+"”","fora do padrão"]); });
+  if(ni.length) out.push({id:"nint",cor:"warn",ic:AVX_IC.nint,tit:"Nº de internação a conferir",sub:"O nº de internação tem 5 dígitos e sai em todas as folhas impressas. Confira na Evolução médica.",itens:ni});
+  return out;
+}
+const AVX_FIXOS=[
+  {id:"fnint",cor:"fixo",ic:AVX_IC.img,tit:"Onde encontrar o nº de internação",sub:"Copie sempre do sistema do hospital, no local indicado. Não confunda com o prontuário, que tem campo próprio.",corpo:()=>{
+    const im=evoNintImg();
+    return im?[el("img",{class:"avx-img",src:im,alt:"Print da tela do sistema do hospital mostrando onde fica o nº de internação"})]
+      :[el("p",{class:"avx-cap"},"O print da tela ainda não foi salvo. A coordenação pode incluí-lo em Configurações da evolução → Nº de internação.")]; }},
+  {id:"fcul",cor:"fixo",ic:AVX_IC.cul,tit:"Registre TODAS as culturas no passômetro",sub:"A CCIH usa o registro do passômetro para os indicadores de infecção da UTI.",corpo:()=>[
+    el("div",{class:"avx-big"},"No passômetro, registre ",el("b",{class:"p"},"as positivas")," ",el("u",{},"e")," ",el("b",{class:"n"},"as negativas"),"."),
+    el("div",{class:"avx-flow"},
+      el("div",{},el("i",{},"1"),el("b",{},"Colheu?"),el("span",{},"Registre no passômetro do leito na hora (fica como ",el("em",{},"aguardando"),").")),
+      el("div",{},el("i",{},"2"),el("b",{},"Saiu o resultado?"),el("span",{},"Atualize o mesmo registro, seja qual for o resultado:"))),
+    el("div",{class:"avx-cul2"},
+      el("div",{class:"avx-cbox pos"},el("b",{},"Positiva"),el("span",{},"Germe e antibiograma escolhidos na lista."),el("em",{},"Ex.: Hemocultura · Klebsiella pneumoniae · KPC")),
+      el("div",{class:"avx-cbox neg"},el("b",{},"Negativa: registre também!"),el("span",{},"Marque o resultado como negativo. Não apague o registro."),el("em",{},"Ex.: Urocultura · negativa"))),
+    el("div",{class:"avx-why"},el("b",{},"Por que as negativas importam? "),"A CCIH calcula as taxas de infecção a partir de todas as culturas colhidas. Uma negativa que não foi registrada some do relatório e distorce os indicadores da UTI.")]}
+];
+function avxVistoKey(){ return "avisos_vistos_"+EVO.email+"_"+(EVO.eu||""); }
+function avxTurnoRef(){ const t=evoTurno(); return t.data+":"+t.tipo; }
+/* monta a lista desta entrada: até 3 automáticos (o de cultura multirresistente sempre entra; os outros se alternam
+   quando passam de 3) + os fixos, começando pelo da vez, até completar 4 */
+function avxLista(rod){
+  let au=avxAutomaticos();
+  if(au.length>3){ const mr=au.filter(a=>a.id==="mr"), ou=au.filter(a=>a.id!=="mr"), k=rod%ou.length;
+    au=mr.concat(ou.slice(k).concat(ou.slice(0,k))).slice(0,3); }
+  const fx=AVX_FIXOS.slice(rod%AVX_FIXOS.length).concat(AVX_FIXOS.slice(0,rod%AVX_FIXOS.length));
+  return au.map(a=>Object.assign({tipo:"auto"},a)).concat(fx.slice(0,4-au.length).map(a=>Object.assign({tipo:"fixo"},a)));
+}
+function avisosEntrada(forcar){
+  try{
+    if(!EVO.on||EVO.oculto||!SV.med) return;                         /* enfermagem não vê */
+    if(EVO.compart&&!evoQuemAtivo()) return;                         /* login geral: só depois de escolher o médico */
+    if(document.getElementById("bvOv")||document.getElementById("avxOv")) return;
+    const ref=avxTurnoRef();
+    if(!forcar){ try{ if(localStorage.getItem(avxVistoKey())===ref) return; }catch(e){} }
+    let rod=0; try{ rod=Number(localStorage.getItem("avisos_rodizio"))||0; localStorage.setItem("avisos_rodizio",String(rod+1)); }catch(e){}
+    try{ localStorage.setItem(avxVistoKey(),ref); }catch(e){}
+    avxTela(avxLista(rod));
+  }catch(e){ console.error("Avisos:",e); }
+}
+function avxTela(L){
+  const now=new Date(), h=now.getHours(), noite=evoOpcoesTurno(now).periodo==="noite";
+  const saud=h<5?"Boa noite":h<12?"Bom dia":h<18?"Boa tarde":"Boa noite", nome=evoTratamento();
+  let i=0;
+  const steps=el("div",{class:"avx-steps"}), main=el("div",{class:"bvx-in"});
+  const stars=el("div",{class:"bvx-stars"});
+  if(noite){ let s=""; for(let k=0;k<45;k++) s+=`<i style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*42).toFixed(1)}%;opacity:${(.15+Math.random()*.5).toFixed(2)}"></i>`; stars.innerHTML=s; }
+  const side=el("aside",{class:"bvx-side"},stars,
+    el("div",{class:"bvx-art",html:'<svg viewBox="0 0 400 110" preserveAspectRatio="none"><path d="M0 64h128l13-31 17 64 17-82 15 49h210"/></svg>'}),
+    el("div",{class:"bvx-logo"},SHARED.logo?el("img",{src:SHARED.logo,alt:""}):"Plantão UTI · IOG"),
+    el("h1",{style:"margin-top:30px"},saud+", ",el("span",{},nome||"equipe")),
+    el("div",{class:"bvx-d"},(noite?"Plantão noturno":"Plantão diurno")+" · antes de começar, "+L.length+(L.length>1?" avisos":" aviso")),
+    steps,
+    el("div",{class:"avx-note"},"Os avisos aparecem uma vez por plantão neste computador. Os automáticos somem sozinhos quando o problema é resolvido."));
+  const ov=el("div",{class:"bvx no-inv "+(noite?"noite":"dia"),id:"avxOv",role:"dialog","aria-modal":"true","aria-label":"Avisos do plantão"},side,el("main",{class:"bvx-main"},main));
+  const fecha=()=>{ ov.remove(); document.removeEventListener("keydown",tecla,true); };
+  const tecla=e=>{ if(!ov.isConnected) return; if(e.key==="Enter"||e.key==="ArrowRight"){ e.preventDefault(); prox(); } else if(e.key==="ArrowLeft"&&i>0){ e.preventDefault(); i--; draw(); } };
+  const prox=()=>{ if(i<L.length-1){ i++; draw(); } else fecha(); };
+  function draw(){
+    const a=L[i], ult=i===L.length-1;
+    steps.replaceChildren(...L.map((x,k)=>el("div",{class:"avx-stp"+(k<i?" ok":k===i?" on":"")},el("i",{},k<i?"✓":String(k+1)),el("span",{},x.tit),x.tipo==="fixo"?el("small",{},"lembrete"):null)));
+    const MAX=8, itens=a.itens||[];
+    const corpo=a.corpo?a.corpo():[el("div",{class:"avx-lst"},itens.slice(0,MAX).map(([l,t,d])=>el("div",{class:"avx-it"},el("span",{class:"avx-lt"},l),el("span",{class:"avx-tx"},t),el("span",{class:"avx-dd"},d)))),
+      itens.length>MAX?el("div",{class:"avx-mais"},`e mais ${itens.length-MAX}. Veja no passômetro e no mapa da UTI.`):null];
+    const go=el("button",{class:"btn primary",type:"button",onclick:prox},ult?"Ir para o sistema →":"Próximo aviso →");
+    main.className="bvx-in avx-c-"+a.cor;
+    main.replaceChildren(
+      el("div",{class:"avx-top"},el("span",{class:"avx-badge"},a.tipo==="fixo"?"Lembrete":"Aviso automático"),el("span",{},`Aviso ${i+1} de ${L.length}`),
+        ult?null:el("button",{class:"avx-pular",type:"button",onclick:fecha},"Pular avisos e ir para o sistema")),
+      el("div",{class:"avx-hd"},el("div",{class:"avx-ic",html:a.ic}),el("h2",{},a.tit)),
+      el("div",{class:"avx-sub"},a.sub),
+      el("div",{class:"avx-body"},...corpo.filter(Boolean)),
+      el("div",{class:"bvx-go avx-go"},
+        i?el("button",{class:"btn",type:"button",onclick:()=>{ i--; draw(); }},"← Anterior"):null,
+        el("div",{class:"avx-dots"},L.map((x,k)=>el("i",{class:k===i?"on":""}))),
+        el("div",{class:"bvx-gob avx-gob"},go)));
+    main.parentNode&&(main.parentNode.scrollTop=0);
+    go.focus({preventScroll:true});
+  }
+  document.body.append(ov); document.addEventListener("keydown",tecla,true); draw();
 }
 
 /* ---- saída automática após 1h sem uso (aviso aos 55 min). Vale para todas as abas abertas deste computador e para
