@@ -1,4 +1,4 @@
-/* Service worker do Passômetro.
+/* Service worker do Plantão UTI · IOG.
    Estratégia: a página principal vem SEMPRE da internet (assim cada atualização do index.html aparece logo);
    se estiver sem rede, usa a última cópia guardada. Os dados dos pacientes não são guardados aqui: vêm do Firebase. */
 const CACHE="passometro-shell-v1";

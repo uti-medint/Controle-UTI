@@ -1,7 +1,7 @@
 {
-  "name": "Passômetro – UTI IOG",
-  "short_name": "Passômetro",
-  "description": "Passômetro, POCUS e solicitação de exames da UTI",
+  "name": "Plantão UTI · IOG",
+  "short_name": "Plantão UTI",
+  "description": "Evolução médica, passômetros, exames, culturas, pareceres e NPT da UTI",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

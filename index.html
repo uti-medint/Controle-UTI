@@ -7,11 +7,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Passômetro">
+<meta name="apple-mobile-web-app-title" content="Plantão UTI">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Passômetro – UTI IOG</title>
+<title>Plantão UTI · IOG</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap">
 <style>
@@ -547,14 +547,29 @@ textarea.par-ta:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2
 .lg-bg .art svg{width:100%;height:auto;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
 #loginOv .modal{position:relative;box-shadow:0 24px 70px rgba(5,30,26,.35);border-radius:18px}
 #loginOv h2{font-family:Manrope,"Segoe UI",Roboto,sans-serif;font-weight:800;letter-spacing:-.015em}
-/* modo noturno (00h–05h): escurece todas as telas invertendo as cores; fotos, logo e a faixa verde voltam à cor original. A impressão sai sempre clara. */
-html.noite{filter:invert(1) hue-rotate(180deg) contrast(.88);background:#fff}
-html.noite img,html.noite video,html.noite canvas,html.noite .no-inv{filter:invert(1) hue-rotate(180deg)}
-html.noite .no-inv img{filter:none}
+/* modo noturno (00h–05h): escurece as telas invertendo as cores de cada bloco da página; fotos, logo e a faixa verde voltam à cor original. A impressão sai sempre clara.
+   As telas com visual noturno próprio (login e "Quem está de plantão") ficam de fora da inversão (.no-inv direto no body):
+   inverter duas vezes não volta à cor exata em todos os navegadores (o verde virava roxo). */
+html.noite,html.noite body{background:#1a1c1c}
+html.noite body>*:not(.no-inv){filter:invert(1) hue-rotate(180deg) contrast(.88)}
+html.noite body>*:not(.no-inv) :is(img,video,canvas,.no-inv){filter:invert(1) hue-rotate(180deg)}
+html.noite body>*:not(.no-inv) .no-inv img{filter:none}
 html.noite .overlay{background:rgba(255,255,255,.6)}   /* depois da inversão vira um véu escuro */
 html.noite .bv-ov{background:radial-gradient(1000px 600px at 85% 0%,#a9c3df 0%,rgba(169,195,223,0) 60%),radial-gradient(900px 700px at 0% 100%,#a6e6dc 0%,rgba(166,230,220,0) 55%),#e6eef4}
 html.noite .hub-card,html.noite .hub-sm,html.noite .modal,html.noite .bv-card,html.noite .toast{box-shadow:0 0 0 1px rgba(0,0,0,.10)!important}   /* sombra invertida viraria brilho */
-@media print{html.noite{filter:none!important}html.noite img,html.noite .no-inv{filter:none!important}}
+/* faixa da tela inicial de madrugada: cores já escolhidas para, depois da inversão, ficarem azul-noite e verde-escuro (tons quase neutros, que não mudam de cor entre navegadores) */
+html.noite body>*:not(.no-inv) .hub-band.no-inv{filter:none;color:#151515;background:linear-gradient(135deg,#d2e1ed 0%,#b8d0eb 55%,#aed6d6 100%)}
+html.noite body>*:not(.no-inv) .hub-band.no-inv h2{color:#0e0e0e}html.noite body>*:not(.no-inv) .hub-band.no-inv p{color:rgba(0,0,0,.78)}
+html.noite body>*:not(.no-inv) .hub-band.no-inv .art{color:#000}
+/* login de madrugada: versão escura própria (sem inversão) */
+html.noite #loginOv .lg-bg{background:radial-gradient(900px 600px at 85% 0%,#2c4a6b 0%,rgba(44,74,107,0) 65%),radial-gradient(900px 700px at 0% 100%,#0f6b5e 0%,rgba(15,107,94,0) 60%),#14232f}
+html.noite #loginOv .modal{background:#1d2e3b;color:#e6efed;box-shadow:0 0 0 1px #2a4050,0 24px 70px rgba(0,0,0,.45)!important}
+html.noite #loginOv h2{color:#fff}html.noite #loginOv .hint{color:#94aaa6}
+html.noite #loginOv .txt{background:#16242f;border-color:#2e4556;color:#e6efed}
+html.noite #loginOv .txt:-webkit-autofill{-webkit-text-fill-color:#e6efed;box-shadow:0 0 0 40px #16242f inset;caret-color:#e6efed}
+html.noite #loginOv .btn.primary{background:#ffe7a3;border-color:#ffe7a3;color:#14232f}
+html.noite #loginOv .btn:not(.primary){background:transparent;border-color:#2e4556;color:#cfe0dc}
+@media print{html.noite body>*{filter:none!important}html.noite img,html.noite .no-inv{filter:none!important}}
 @media (max-width:860px){.hub-big,.hub-big.two{grid-template-columns:1fr}}
 .ev-badge{font-size:11px;font-weight:700;background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:2px 8px;text-transform:uppercase;letter-spacing:.04em}
 .ev-user{font-size:13.5px;color:var(--muted);text-align:right;line-height:1.25}.ev-user b{color:var(--ink);display:block;font-size:14px}
@@ -3266,10 +3281,10 @@ function showLogin(){
     try{ await FB.resetPassword(v); err.style.color="var(--accent)"; err.textContent="Enviamos um e-mail para redefinir a senha."; }
     catch(e){ err.textContent=authMsg(e); }
   }},"Esqueci a senha");
-  const ov=el("div",{class:"overlay",id:"loginOv",style:"background:var(--bg)"},
-    el("div",{class:"lg-bg no-inv"},el("div",{class:"art",html:HUB_ART.med})),
+  const ov=el("div",{class:"overlay no-inv",id:"loginOv",style:"background:var(--bg)"},
+    el("div",{class:"lg-bg"},el("div",{class:"art",html:HUB_ART.med})),
     el("div",{class:"modal",style:"width:min(400px,100%)"},el("div",{class:"body"},
-      el("h2",{style:"margin:0 0 4px"},"Passômetro"),el("p",{class:"hint"},"UTI IOG – acesso restrito à equipe"),
+      el("h2",{style:"margin:0 0 4px"},"Plantão UTI · IOG"),el("p",{class:"hint"},"Acesso restrito à equipe"),
       email,el("div",{style:"height:10px"}),pass,err,go,el("div",{style:"margin-top:10px;text-align:center"},reset))));
   document.body.append(ov); email.focus();
 }
@@ -5465,7 +5480,7 @@ function evoTelaPlantao(trocar){
   if(noite){ let s=""; for(let i=0;i<45;i++) s+=`<i style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*42).toFixed(1)}%;opacity:${(.15+Math.random()*.5).toFixed(2)}"></i>`; stars.innerHTML=s; }
   const side=el("aside",{class:"bvx-side"},stars,
     el("div",{class:"bvx-art",html:'<svg viewBox="0 0 400 110" preserveAspectRatio="none"><path d="M0 64h128l13-31 17 64 17-82 15 49h210"/></svg>'}),
-    el("div",{class:"bvx-logo"},SHARED.logo?el("img",{src:SHARED.logo,alt:""}):"UTI · Controle"),
+    el("div",{class:"bvx-logo"},SHARED.logo?el("img",{src:SHARED.logo,alt:""}):"Plantão UTI · IOG"),
     el("div",{class:"bvx-hero",html:noite?EVO_IC.lua:EVO_IC.sol}),
     el("h1",{},saud+", ",el("span",{},"equipe!")),
     el("div",{class:"bvx-d"},dataExt.charAt(0).toUpperCase()+dataExt.slice(1)),
