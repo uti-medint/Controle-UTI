@@ -5596,7 +5596,8 @@ function evoTelaPlantao(trocar){
   const oSexo=el("select",{class:"txt",style:"max-width:100px"},el("option",{value:"M"},"Dr"),el("option",{value:"F"},"Dra"));
   const oGrupo=el("select",{class:"txt",style:"max-width:160px"},el("option",{value:"plant"},"Plantonista"),el("option",{value:"res"},"Residente"),el("option",{value:"coord"},"Diarista"),el("option",{value:"int"},"Interno (sem CRM)"));
   const oPrazo=evoIntPrazoSel(); oPrazo.style.display="none";
-  oGrupo.addEventListener("change",()=>{ const it=oGrupo.value==="int"; oCrm.style.display=it?"none":""; oPrazo.style.display=it?"":"none"; });
+  oGrupo.addEventListener("change",()=>{ const it=oGrupo.value==="int"; oCrm.style.display=it?"none":""; oPrazo.style.display=it?"":"none";
+    oSexo.options[0].text=it?"Interno":"Dr"; oSexo.options[1].text=it?"Interna":"Dra"; });   /* interno não leva "Dr" */
   if(EVO.soRes) oGrupo.value="res";
   const outroBox=el("div",{class:"bvx-outro",style:"display:none"},oSexo,oNome,oCrm,oGrupo,oPrazo);
   const addBtn=el("button",{type:"button",class:"bvx-add","data-k":"__outro",onclick:()=>{ escolhe("__outro"); oNome.focus(); }},el("span",{},"+"),"Outro médico, residente ou interno — digitar nome e CRM");
@@ -5693,7 +5694,8 @@ function evoBoasVindas(trocar){
   const oSexo=el("select",{class:"txt",style:"max-width:120px"},el("option",{value:"M"},"Dr"),el("option",{value:"F"},"Dra"));
   const oGrupo=el("select",{class:"txt",style:"max-width:170px"},el("option",{value:"plant"},"Plantonista"),el("option",{value:"res"},"Residente"),el("option",{value:"coord"},"Diarista"),el("option",{value:"int"},"Interno (sem CRM)"));
   const oPrazo=evoIntPrazoSel(); oPrazo.style.display="none";
-  oGrupo.addEventListener("change",()=>{ const it=oGrupo.value==="int"; oCrm.style.display=it?"none":""; oPrazo.style.display=it?"":"none"; });
+  oGrupo.addEventListener("change",()=>{ const it=oGrupo.value==="int"; oCrm.style.display=it?"none":""; oPrazo.style.display=it?"":"none";
+    oSexo.options[0].text=it?"Interno":"Dr"; oSexo.options[1].text=it?"Interna":"Dra"; });   /* interno não leva "Dr" */
   const pintaMed=()=>{ if(!medBox) return; medBox.querySelectorAll(".bv-med").forEach(b=>b.classList.toggle("on",b.dataset.k===selK)); outroBox.style.display=selK==="__outro"?"":"none";
     if(nomeEl) nomeEl.textContent=selK&&selK!=="__outro"?", "+evoTratamento(evoPerfil(selK)):""; };
   if(EVO.compart){
