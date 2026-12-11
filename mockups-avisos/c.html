@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Opção C · Carrossel de cartões</title><link rel="stylesheet" href="base.css"><script src="avisos.js"></script><style>
+body{min-height:100vh;background:linear-gradient(180deg,#e9f3f0 0%,#f4f8f6 40%);display:flex;flex-direction:column;overflow:hidden}
+.top{display:flex;align-items:center;padding:30px 56px 0}
+.top .logo{font-weight:800;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.top .skip{margin-left:auto;color:var(--accent);font-weight:600;font-size:14.5px}
+.hi{padding:18px 56px 0}.hi h1{margin:0;font-size:30px;letter-spacing:-.02em}.hi p{margin:4px 0 0;color:var(--muted);font-size:15.5px}
+.track{position:relative;flex:1;display:flex;align-items:center;justify-content:center;gap:28px;padding:26px 0 0}
+.cd{flex:none;width:700px;background:#fff;border-radius:22px;border:1.5px solid #e1e9e6;padding:26px 30px;box-shadow:0 20px 50px rgba(10,40,35,.12);transition:.3s;position:relative}
+.cd.side{width:340px;height:420px;overflow:hidden;opacity:.45;transform:scale(.92);box-shadow:none}
+.cd.side:after{content:"";position:absolute;inset:auto 0 0 0;height:120px;background:linear-gradient(transparent,#fff)}
+.cd .hd{display:flex;align-items:center;gap:14px;margin-top:12px}.cd h2{margin:0;font-size:24px;letter-spacing:-.02em;line-height:1.2}
+.cd .sub{color:var(--muted);font-size:15px;margin:10px 0 16px}
+.cd:before{content:"";position:absolute;left:30px;right:30px;top:0;height:5px;border-radius:0 0 5px 5px;background:var(--hd)}
+.nav{display:flex;align-items:center;justify-content:center;gap:18px;padding:22px 0 34px}
+.arrow{width:46px;height:46px;border-radius:50%;border:1.5px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--accent)}
+.dots{display:flex;gap:8px}.dots i{width:10px;height:10px;border-radius:50%;background:#c9d6d3}.dots i.on{background:var(--accent);width:30px;border-radius:6px}
+.nav .btn{position:absolute;right:56px;padding:14px 30px}
+/* noite */
+.noite body{background:#16242f;color:#e6efed;--muted:#94aaa6}
+.noite .cd{background:#1d2e3b;border-color:#2a4050;box-shadow:none}.noite .cd.side:after{background:linear-gradient(transparent,#1d2e3b)}
+.noite .cd h2,.noite .hi h1{color:#fff}.noite .top .logo,.noite .top .skip{color:#ffe7a3}
+.noite .arrow{background:#1d2e3b;border-color:#2e4556;color:#ffe7a3}.noite .dots i{background:#2e4556}.noite .dots i.on{background:#ffe7a3}.noite .btn{background:#ffe7a3;color:#14232f}
+</style><script>document.write("<style>"+CSS_AVISO+"</style>")</script></head><body>
+<div class="top"><span class="logo">Plantão UTI · IOG</span><span class="skip">Pular avisos →</span></div>
+<div class="hi"><h1 id="T"></h1><p id="D"></p></div>
+<div class="track" id="TR"></div>
+<div class="nav"><span class="arrow">←</span><div class="dots" id="DT"></div><span class="arrow">→</span><button class="btn" id="BT"></button></div>
+<script>
+const n=LISTA.length, ult=SLIDE===n-1;
+T.textContent=NOITE?"Boa noite, Dr Marcos":"Bom dia, Dra Helena";
+D.textContent=`Antes de começar o plantão: ${n} avisos. Passam sozinhos a cada 10 segundos, ou use as setas.`;
+const cd=(a,cls)=>`<div class="cd ${cls} c-${a.cor}"><span class="badge">${a.tipo==="fixo"?"Lembrete":"Aviso automático"}</span><div class="hd"><div class="ic">${a.ic}</div><h2>${a.tit}</h2></div><div class="sub">${a.sub}</div>${corpo(a)}</div>`;
+TR.innerHTML=(LISTA[SLIDE-1]?cd(LISTA[SLIDE-1],"side"):'<div style="width:340px"></div>')+cd(LISTA[SLIDE],"")+(LISTA[SLIDE+1]?cd(LISTA[SLIDE+1],"side"):'<div style="width:340px"></div>');
+DT.innerHTML=LISTA.map((x,i)=>`<i class="${i===SLIDE?"on":""}"></i>`).join("");
+BT.textContent=ult?"Ir para o sistema →":"Próximo →";
+</script></body></html>

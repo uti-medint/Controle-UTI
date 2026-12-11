@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Opção A · Avisos em tela cheia</title><link rel="stylesheet" href="base.css"><script src="avisos.js"></script><style>
+body{display:grid;grid-template-columns:400px 1fr;min-height:100vh;background:#f4f8f6}
+.side{position:relative;overflow:hidden;color:#fff;padding:44px 36px;background:linear-gradient(150deg,#0b4f46 0%,#0f6b5e 55%,#1a8270 100%);display:flex;flex-direction:column}
+.side .art{position:absolute;left:0;right:0;bottom:70px;opacity:.13}.side .art svg{width:100%;height:110px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.side>*{position:relative}
+.logo{font-weight:800;font-size:15px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.side h1{font-size:34px;line-height:1.12;letter-spacing:-.025em;margin:36px 0 6px}.side .d{font-size:15px;opacity:.85}
+.steps{margin-top:30px;display:grid;gap:8px}
+.stp{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;font-size:14.5px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);opacity:.75}
+.stp i{width:24px;height:24px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:800;background:rgba(255,255,255,.16)}
+.stp.on{opacity:1;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35)}.stp.on i{background:#ffe29a;color:#6b4500}
+.stp.ok{opacity:.6}.stp.ok i{background:#8fd8c8;color:#0b4f46}
+.stp span{line-height:1.3}.stp small{margin-left:auto;font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.side .note{margin-top:auto;font-size:13px;opacity:.7;line-height:1.5}
+.main{padding:48px 64px;display:flex;flex-direction:column;max-width:920px}
+.top{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px}.top .skip{margin-left:auto;color:var(--accent);font-weight:600}
+.hd{display:flex;align-items:center;gap:16px;margin:26px 0 6px}
+.hd h2{margin:0;font-size:30px;letter-spacing:-.02em;line-height:1.15}
+.sub{color:var(--muted);font-size:16px;margin:4px 0 22px 62px}
+.body{margin-left:62px}
+.act{margin-top:auto;padding-top:26px;display:flex;align-items:center;gap:14px}
+.dots{display:flex;gap:7px}.dots i{width:9px;height:9px;border-radius:50%;background:#c9d6d3}.dots i.on{width:26px;border-radius:6px;background:var(--accent)}
+.act .btn{margin-left:auto;padding:14px 32px}
+/* noite */
+.noite body{background:#16242f;color:#e6efed;--muted:#94aaa6}
+.noite .side{background:radial-gradient(500px 400px at 80% 0%,#2c4a6b 0%,rgba(44,74,107,0) 70%),radial-gradient(500px 500px at 0% 100%,#0f6b5e 0%,rgba(15,107,94,0) 65%),#14232f;border-right:1px solid #24384a}
+.noite .stp.on i{background:#ffe7a3}.noite .hd h2{color:#fff}.noite .btn{background:#ffe7a3;color:#14232f}.noite .btn.ghost{background:transparent;color:#cfe0dc;border-color:#2e4556}
+.noite .top .skip{color:#ffe7a3}.noite .dots i{background:#2e4556}.noite .dots i.on{background:#ffe7a3}
+</style><script>document.write("<style>"+CSS_AVISO+"</style>")</script></head><body>
+<aside class="side"><div class="art"><svg viewBox="0 0 440 120" preserveAspectRatio="none"><path d="M0 70h140l14-34 18 70 18-90 16 54h214"/></svg></div>
+<div class="logo">Plantão UTI · IOG</div><h1 id="T"></h1><div class="d" id="D"></div>
+<div class="steps" id="ST"></div>
+<div class="note">Os avisos aparecem uma vez por plantão neste computador. Os automáticos somem sozinhos quando o problema é resolvido.</div></aside>
+<main class="main" id="MN"></main>
+<script>
+const a=LISTA[SLIDE], n=LISTA.length, ult=SLIDE===n-1;
+T.innerHTML=NOITE?"Boa noite,<br>Dr Marcos":"Bom dia,<br>Dra Helena";
+D.textContent=(NOITE?"Plantão noturno":"Plantão diurno")+" · antes de começar, "+n+" avisos";
+ST.innerHTML=LISTA.map((x,i)=>`<div class="stp ${i<SLIDE?"ok":i===SLIDE?"on":""}"><i>${i<SLIDE?"✓":i+1}</i><span>${x.tit}</span><small>${x.tipo==="fixo"?"lembrete":""}</small></div>`).join("");
+MN.className+=" c-"+a.cor; MN.classList.add("main");
+MN.innerHTML=`<div class="top"><span class="badge">${a.tipo==="fixo"?"Lembrete":"Aviso automático"}</span><span>Aviso ${SLIDE+1} de ${n}</span><span class="skip">Pular avisos e ir para o sistema</span></div>
+<div class="hd"><div class="ic">${a.ic}</div><h2>${a.tit}</h2></div><div class="sub">${a.sub}</div><div class="body">${corpo(a)}</div>
+<div class="act">${SLIDE?'<button class="btn ghost">← Anterior</button>':""}<div class="dots">${LISTA.map((x,i)=>`<i class="${i===SLIDE?"on":""}"></i>`).join("")}</div>
+<button class="btn">${ult?"Ir para o sistema →":"Próximo aviso →"}</button></div>`;
+</script></body></html>

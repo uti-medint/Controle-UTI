@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Opção B · Cartão sobre a tela inicial</title><link rel="stylesheet" href="base.css"><script src="avisos.js"></script><style>
+body{min-height:100vh;background:#f4f8f6;position:relative;overflow:hidden}
+/* tela inicial ao fundo (borrada) */
+.bg{filter:blur(3px);opacity:.55;padding:28px 40px}
+.bg .band{height:150px;border-radius:20px;background:linear-gradient(150deg,#0b4f46,#1a8270)}
+.bg .g{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}.bg .g div{height:230px;border-radius:18px;background:#fff;border:1.5px solid #e1e9e6}
+.bg .s{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:22px}.bg .s div{height:70px;border-radius:14px;background:#fff;border:1.5px solid #e1e9e6}
+.ov{position:absolute;inset:0;background:rgba(10,40,35,.42);display:flex;align-items:center;justify-content:center}
+.card{width:760px;background:#fff;border-radius:22px;box-shadow:0 30px 80px rgba(5,30,26,.4);overflow:hidden}
+.prog{display:flex;gap:6px;padding:16px 22px 0}.prog i{flex:1;height:5px;border-radius:3px;background:#e1e9e6;overflow:hidden;position:relative}
+.prog i.ok{background:var(--accent)}.prog i.on:after{content:"";position:absolute;inset:0;width:45%;background:var(--accent)}
+.hdr{display:flex;align-items:center;gap:10px;padding:14px 26px 0;font-size:13.5px;color:var(--muted)}.hdr .x{margin-left:auto;font-size:13.5px;color:var(--accent);font-weight:600}
+.cnt{padding:18px 30px 6px;border-top:0}
+.hd{display:flex;align-items:center;gap:14px}.hd h2{margin:0;font-size:25px;letter-spacing:-.02em;line-height:1.2}
+.sub{color:var(--muted);font-size:15.5px;margin:10px 0 18px}
+.ft{display:flex;align-items:center;gap:12px;padding:18px 30px 24px}.ft .btn{padding:13px 28px}.ft .btn:last-child{margin-left:auto}
+.ft .auto{font-size:13px;color:var(--muted)}
+/* faixa colorida do tipo de aviso */
+.card{border-top:6px solid var(--hd)}
+/* noite */
+.noite body{background:#16242f;color:#e6efed;--muted:#94aaa6}
+.noite .bg .g div,.noite .bg .s div{background:#1d2e3b;border-color:#2a4050}.noite .bg .band{background:#1d3550}
+.noite .ov{background:rgba(5,12,18,.6)}.noite .card{background:#14232f;box-shadow:0 0 0 1px #2a4050,0 30px 80px rgba(0,0,0,.5)}
+.noite .hd h2{color:#fff}.noite .prog i{background:#2a4050}.noite .prog i.ok,.noite .prog i.on:after{background:#ffe7a3}
+.noite .btn{background:#ffe7a3;color:#14232f}.noite .btn.ghost{background:transparent;color:#cfe0dc;border-color:#2e4556}.noite .hdr .x{color:#ffe7a3}
+</style><script>document.write("<style>"+CSS_AVISO+"</style>")</script></head><body>
+<div class="bg"><div class="band"></div><div class="g"><div></div><div></div><div></div></div><div class="s"><div></div><div></div><div></div><div></div><div></div></div></div>
+<div class="ov"><div class="card" id="CD"></div></div>
+<script>
+const a=LISTA[SLIDE], n=LISTA.length, ult=SLIDE===n-1;
+CD.classList.add("c-"+a.cor);
+CD.innerHTML=`<div class="prog">${LISTA.map((x,i)=>`<i class="${i<SLIDE?"ok":i===SLIDE?"on":""}"></i>`).join("")}</div>
+<div class="hdr"><span class="badge">${a.tipo==="fixo"?"Lembrete":"Aviso automático"}</span><span>${SLIDE+1} de ${n}</span><span class="x">Pular e ir para o sistema ✕</span></div>
+<div class="cnt"><div class="hd"><div class="ic">${a.ic}</div><h2>${a.tit}</h2></div><div class="sub">${a.sub}</div>${corpo(a)}</div>
+<div class="ft">${SLIDE?'<button class="btn ghost">←</button>':""}<span class="auto">${ult?"":"Passa sozinho em 10 s · toque para pausar"}</span><button class="btn">${ult?"Ir para o sistema →":"Próximo →"}</button></div>`;
+</script></body></html>
