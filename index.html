@@ -5442,6 +5442,11 @@ const EVO_GRUPO={coord:["Médico Diarista","Médica Diarista"],res:["Médico Res
    Fazem evoluções e podem solicitar exames e pareceres; as folhas saem com a linha de assinatura em branco para o médico. */
 function evoEhInterno(p){ p=p===undefined?EVO.perfil:p; return !!(p&&p.grupo==="int"); }
 function evoAssinDocTxt(p){ return evoEhInterno(p)?`Elaborada por ${evoInternoTxt(p)}. Assinatura e carimbo do médico: ______________________`:evoAssinatura(p); }
+/* interno é temporário: o acesso vale até a data "ate" (inclusive); depois sai da lista do plantão e não entra mais */
+const EVO_INT_PRAZOS=[7,15,30,60,90,180];
+function evoDiasDepois(n){ const x=new Date(todayISO()+"T12:00:00Z"); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); }
+function evoIntVencido(p){ return !!(p&&p.grupo==="int"&&p.ate&&p.ate<todayISO()); }
+function evoIntPrazoSel(){ return el("select",{class:"txt",style:"max-width:150px",title:"Por quanto tempo o interno pode entrar"},EVO_INT_PRAZOS.map(n=>{ const o=el("option",{value:String(n)},"Acesso por "+n+" dias"); if(n===30) o.selected=true; return o; })); }
 function evoInternoTxt(p){ return `${EVO_GRUPO.int[p.sexo==="F"?1:0]} ${p.nome}`; }
 const EVO_IDLE_AVISO=55*60000, EVO_IDLE_SAIR=60*60000;
 function evoAssinatura(p){
@@ -5486,12 +5491,12 @@ async function evoInit(u){
 function evoTurnoKey(){ return "evo_turno_"+EVO.email; }
 /* login geral: médico escolhido neste computador (vale até o fim do plantão escolhido) */
 function evoQuemKey(){ return "evo_quem_"+EVO.email; }
-function evoQuemGet(){ try{ const q=JSON.parse(localStorage.getItem(evoQuemKey())||"null"); return q&&q.k&&q.fim>Date.now()&&evoPerfil(q.k)?q.k:""; }catch(e){ return ""; } }
+function evoQuemGet(){ try{ const q=JSON.parse(localStorage.getItem(evoQuemKey())||"null"); return q&&q.k&&q.fim>Date.now()&&evoPerfil(q.k)&&!evoIntVencido(evoPerfil(q.k))?q.k:""; }catch(e){ return ""; } }
 function evoQuemAtivo(){ return !!(EVO.eu&&evoQuemGet()===EVO.eu&&evoTurnoAtivo()); }
 function evoQuemSet(k,fim){ try{ localStorage.setItem(evoQuemKey(),JSON.stringify({k,fim,ts:Date.now()})); }catch(e){} EVO.eu=k; evoPerfilRefresh(); }
 /* médicos que podem ser escolhidos (cadastro em Configurações → Usuários) */
 function evoMedicos(){ const d=evoData("usr:perfis").perfis, all=Object.assign({},EVO_PERFIS,d);
-  return Object.keys(all).filter(k=>all[k]&&!all[k].generico&&all[k].nome&&!all[k].inativo).map(k=>({k,p:evoPerfil(k)})).sort((a,b)=>(a.p.grupo==="coord"?0:a.p.grupo==="res"?1:a.p.grupo==="int"?3:2)-(b.p.grupo==="coord"?0:b.p.grupo==="res"?1:b.p.grupo==="int"?3:2)||a.p.nome.localeCompare(b.p.nome)); }
+  return Object.keys(all).filter(k=>all[k]&&!all[k].generico&&all[k].nome&&!all[k].inativo&&!evoIntVencido(all[k])).map(k=>({k,p:evoPerfil(k)})).sort((a,b)=>(a.p.grupo==="coord"?0:a.p.grupo==="res"?1:a.p.grupo==="int"?3:2)-(b.p.grupo==="coord"?0:b.p.grupo==="res"?1:b.p.grupo==="int"?3:2)||a.p.nome.localeCompare(b.p.nome)); }
 function evoQuem(k){ const p=k?evoPerfil(k):null; if(p&&!p.generico&&p.nome&&p.grupo==="int") return "Int. "+(p.curto||p.nome.split(" ")[0]); if(p&&!p.generico&&p.nome) return (p.sexo==="F"?"Dra ":"Dr ")+(p.curto||p.nome.split(" ")[0]); if(p&&p.generico) return p.trat||"Residente"; return String(k||"").split("@")[0]; }
 function evoTurnoGet(){ try{ return JSON.parse(localStorage.getItem(evoTurnoKey())||"null"); }catch(e){ return null; } }
 function evoTurnoAtivo(){ const t=evoTurnoGet(); return !!(t&&t.fim&&Date.now()<t.fim); }
@@ -5590,9 +5595,10 @@ function evoTelaPlantao(trocar){
   const oNome=el("input",{class:"txt",placeholder:"Nome completo do médico",style:"flex:1;min-width:220px"}), oCrm=el("input",{class:"txt",placeholder:"CRM-GO",inputmode:"numeric",style:"max-width:120px"});
   const oSexo=el("select",{class:"txt",style:"max-width:100px"},el("option",{value:"M"},"Dr"),el("option",{value:"F"},"Dra"));
   const oGrupo=el("select",{class:"txt",style:"max-width:160px"},el("option",{value:"plant"},"Plantonista"),el("option",{value:"res"},"Residente"),el("option",{value:"coord"},"Diarista"),el("option",{value:"int"},"Interno (sem CRM)"));
-  oGrupo.addEventListener("change",()=>{ oCrm.style.display=oGrupo.value==="int"?"none":""; });
+  const oPrazo=evoIntPrazoSel(); oPrazo.style.display="none";
+  oGrupo.addEventListener("change",()=>{ const it=oGrupo.value==="int"; oCrm.style.display=it?"none":""; oPrazo.style.display=it?"":"none"; });
   if(EVO.soRes) oGrupo.value="res";
-  const outroBox=el("div",{class:"bvx-outro",style:"display:none"},oSexo,oNome,oCrm,oGrupo);
+  const outroBox=el("div",{class:"bvx-outro",style:"display:none"},oSexo,oNome,oCrm,oGrupo,oPrazo);
   const addBtn=el("button",{type:"button",class:"bvx-add","data-k":"__outro",onclick:()=>{ escolhe("__outro"); oNome.focus(); }},el("span",{},"+"),"Outro médico, residente ou interno — digitar nome e CRM");
 
   const q=el("input",{class:"bvx-search",type:"search",placeholder:"Digite o nome ou o CRM…",autocomplete:"off","aria-label":"Buscar médico"});
@@ -5623,7 +5629,8 @@ function evoTelaPlantao(trocar){
       if(oGrupo.value!=="int"&&!/^\d{3,7}$/.test(oCrm.value.trim())){ errQ.textContent="Digite o número do CRM (só números)."; oCrm.focus(); return; }
       const k="outro_"+uid(), D=evoData("usr:perfis");
       D.perfis[k]={nome:nm.split(" ").map(w=>/^(de|da|do|dos|das|e)$/i.test(w)?w.toLowerCase():w.charAt(0).toUpperCase()+w.slice(1)).join(" "),curto:nm.split(" ")[0].replace(/^./,m=>m.toUpperCase()),sexo:oSexo.value,grupo:oGrupo.value,crm:oGrupo.value==="int"?"":oCrm.value.trim(),rqe:"",outro:true,diarista:oGrupo.value==="coord"};
-      evoHist("usr:perfis",D.perfis[k].grupo==="int"?`Interno incluído pela tela de plantão: ${D.perfis[k].nome}`:`Médico incluído pela tela de plantão: ${D.perfis[k].nome} (CRM ${D.perfis[k].crm})`); save(); selK=k;
+      if(oGrupo.value==="int") D.perfis[k].ate=evoDiasDepois(+oPrazo.value-1);
+      evoHist("usr:perfis",D.perfis[k].grupo==="int"?`Interno incluído pela tela de plantão: ${D.perfis[k].nome} (acesso até ${fmtDate(D.perfis[k].ate,true)})`:`Médico incluído pela tela de plantão: ${D.perfis[k].nome} (CRM ${D.perfis[k].crm})`); save(); selK=k;
     }
     evoQuemSet(selK,o.fim); evoRecAdd(selK,o.id);
     try{ localStorage.setItem(evoTurnoKey(),JSON.stringify({tipo:o.id,t:o.t,fim:o.fim,ts:Date.now()})); }catch(e){}
@@ -5685,7 +5692,8 @@ function evoBoasVindas(trocar){
   const oNome=el("input",{class:"txt",placeholder:"Nome completo do médico"}), oCrm=el("input",{class:"txt",placeholder:"CRM-GO",inputmode:"numeric",style:"max-width:120px"});
   const oSexo=el("select",{class:"txt",style:"max-width:120px"},el("option",{value:"M"},"Dr"),el("option",{value:"F"},"Dra"));
   const oGrupo=el("select",{class:"txt",style:"max-width:170px"},el("option",{value:"plant"},"Plantonista"),el("option",{value:"res"},"Residente"),el("option",{value:"coord"},"Diarista"),el("option",{value:"int"},"Interno (sem CRM)"));
-  oGrupo.addEventListener("change",()=>{ oCrm.style.display=oGrupo.value==="int"?"none":""; });
+  const oPrazo=evoIntPrazoSel(); oPrazo.style.display="none";
+  oGrupo.addEventListener("change",()=>{ const it=oGrupo.value==="int"; oCrm.style.display=it?"none":""; oPrazo.style.display=it?"":"none"; });
   const pintaMed=()=>{ if(!medBox) return; medBox.querySelectorAll(".bv-med").forEach(b=>b.classList.toggle("on",b.dataset.k===selK)); outroBox.style.display=selK==="__outro"?"":"none";
     if(nomeEl) nomeEl.textContent=selK&&selK!=="__outro"?", "+evoTratamento(evoPerfil(selK)):""; };
   if(EVO.compart){
@@ -5693,7 +5701,7 @@ function evoBoasVindas(trocar){
         p.grupo==="int"?(p.curto||p.nome.split(" ")[0]):(p.sexo==="F"?"Dra ":"Dr ")+(p.curto||p.nome.split(" ")[0]),el("small",{},(EVO_GRUPO[p.grupo]||EVO_GRUPO.plant)[p.sexo==="F"?1:0].replace(/^Médic[oa] /,"")))),
       el("button",{type:"button",class:"bv-med","data-k":"__outro",onclick:()=>{ selK="__outro"; pintaMed(); oNome.focus(); }},"Outro médico ou residente",el("small",{},"digitar nome e CRM")));
     if(EVO.soRes) oGrupo.value="res";
-    outroBox=el("div",{style:"display:none;margin:6px auto 0;max-width:640px"},el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;justify-content:center"},oSexo,oNome,oCrm,oGrupo));
+    outroBox=el("div",{style:"display:none;margin:6px auto 0;max-width:640px"},el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;justify-content:center"},oSexo,oNome,oCrm,oGrupo,oPrazo));
     errQ=el("p",{class:"ev-warn",style:"text-align:center;margin:6px 0 0"});
   }
   const go=el("button",{class:"btn primary",type:"button",onclick:()=>{
@@ -5705,7 +5713,8 @@ function evoBoasVindas(trocar){
         if(oGrupo.value!=="int"&&!/^\d{3,7}$/.test(oCrm.value.trim())){ errQ.textContent="Digite o número do CRM (só números)."; return; }
         const k="outro_"+uid(), D=evoData("usr:perfis");
         D.perfis[k]={nome:nm.replace(/\b\w/g,m=>m.toUpperCase()),curto:nm.split(" ")[0].replace(/^./,m=>m.toUpperCase()),sexo:oSexo.value,grupo:oGrupo.value,crm:oGrupo.value==="int"?"":oCrm.value.trim(),rqe:"",outro:true,diarista:oGrupo.value==="coord"};
-        evoHist("usr:perfis",D.perfis[k].grupo==="int"?`Interno incluído pela tela de plantão: ${D.perfis[k].nome}`:`Médico incluído pela tela de plantão: ${D.perfis[k].nome} (CRM ${D.perfis[k].crm})`); save(); selK=k;
+      if(oGrupo.value==="int") D.perfis[k].ate=evoDiasDepois(+oPrazo.value-1);
+        evoHist("usr:perfis",D.perfis[k].grupo==="int"?`Interno incluído pela tela de plantão: ${D.perfis[k].nome} (acesso até ${fmtDate(D.perfis[k].ate,true)})`:`Médico incluído pela tela de plantão: ${D.perfis[k].nome} (CRM ${D.perfis[k].crm})`); save(); selK=k;
       }
       evoQuemSet(selK,o.fim);
     }
@@ -6059,7 +6068,7 @@ function evoDocSave(d){ d.upd=Date.now(); save(); }
 /* "Assina como" + troca do médico da folha a qualquer momento (lista de médicos e residentes cadastrados) */
 function evoAssinCtl(d,diur,salvar){
   const per=evoData("usr:perfis").perfis, au=evoPerfil(d.autor)||EVO.perfil;
-  const ks=Object.keys(per).filter(k=>{ const q=per[k]; return q&&!q.generico&&q.grupo!=="enf"&&q.nome; }).sort((a,z)=>String(per[a].nome).localeCompare(String(per[z].nome)));
+  const ks=Object.keys(per).filter(k=>{ const q=per[k]; return q&&!q.generico&&q.grupo!=="enf"&&q.nome&&!evoIntVencido(q); }).sort((a,z)=>String(per[a].nome).localeCompare(String(per[z].nome)));
   if(d.autor&&!ks.includes(d.autor)) ks.unshift(d.autor);
   const rot=k=>{ const q=per[k]||evoPerfil(k); if(!q) return k; if(q.generico) return q.assin||k; return `${evoTratamento(q)} — ${(EVO_GRUPO[q.grupo]||EVO_GRUPO.plant)[q.sexo==="F"?1:0]}${q.crm?" · CRM "+q.crm:""}`; };
   const s=el("select",{class:"txt",style:"max-width:440px"},ks.map(k=>{ const o=el("option",{value:k},rot(k)); if(k===d.autor) o.selected=true; return o; }));
@@ -7850,7 +7859,7 @@ function evoCfgProt(body,pode){
 function evoCfgUsr(body){
   const n="usr:perfis", D=evoData(n), re=()=>{ save(); evoPerfilRefresh(); renderEvo(); };
   body.append(el("p",{class:"hint"},"Os médicos cadastrados aqui aparecem na lista “Quem está de plantão” do login geral (medico / clinicamedint24). Para incluir um médico novo, basta “+ Novo médico” e preencher nome, sexo, grupo, CRM e RQE — não é preciso criar login."),
-    el("p",{class:"hint"},"Internos: entram pelo mesmo login geral e escolhem o nome na lista. Fazem evoluções e podem solicitar exames e pareceres, mas não têm CRM e não assinam nada — as folhas saem com a linha de assinatura em branco para o médico responsável. Use “+ Novo interno”."));
+    el("p",{class:"hint"},"Internos: entram pelo mesmo login geral e escolhem o nome na lista. Fazem evoluções e podem solicitar exames e pareceres, mas não têm CRM e não assinam nada — as folhas saem com a linha de assinatura em branco para o médico responsável. Use “+ Novo interno”. O acesso do interno é temporário: vale até a data escolhida e depois ele sai sozinho da lista (o cadastro e as evoluções feitas continuam guardados)."));
   const lista=el("div");
   Object.keys(D.perfis).sort().forEach(email=>{
     const p=D.perfis[email], user=/@/.test(email)?email.split("@")[0]:(p.nome||"médico novo");
@@ -7867,10 +7876,19 @@ function evoCfgUsr(body){
         g("Sexo",evoSel(p.sexo||"M",["F","M"],set("sexo","sexo"))),
         g("Grupo",evoSel(p.grupo==="coord"?"Diarista":p.grupo==="res"?"Residente":p.grupo==="int"?"Interno":"Plantonista",["Diarista","Residente","Plantonista","Interno"],v=>{
           const gr=v==="Diarista"?"coord":v==="Residente"?"res":v==="Interno"?"int":"plant";
-          if(gr==="int"){ p.diarista=false; }   /* interno não é diarista; o CRM fica guardado mas não sai */
+          if(gr==="int"){ p.diarista=false; if(!p.ate) p.ate=evoDiasDepois(29); }   /* interno não é diarista; o CRM fica guardado mas não sai */
           set("grupo","grupo")(gr); })),
         int?g("CRM-GO",el("div",{class:"ev-calc"},"— (interno)")):g("CRM-GO",evoInp(p.crm,set("crm","CRM"),{inputmode:"numeric"}))),
-      int?null:el("div",{style:"display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:10px;align-items:end"},
+      int?(()=>{ const venc=evoIntVencido(p), falta=p.ate?Math.round((new Date(p.ate+"T12:00:00Z")-new Date(todayISO()+"T12:00:00Z"))/864e5)+1:null;
+        const st=!p.ate?el("span",{class:"ev-warn",style:"margin:0"},"Sem prazo definido — escolha até quando o acesso vale")
+          :venc?el("span",{class:"ev-warn",style:"margin:0"},`Acesso encerrado em ${fmtDate(p.ate,true)}: não aparece mais na lista do plantão. Para liberar de novo, escolha uma nova data.`)
+          :el("span",{class:"hint",style:"margin:0"},`Ativo até ${fmtDate(p.ate,true)} (${falta===1?"último dia":"faltam "+falta+" dias"}). Depois sai sozinho da lista do plantão.`);
+        const prz=n=>el("button",{class:"btn small",type:"button",onclick:()=>set("ate","acesso até")(evoDiasDepois(n-1))},n+" dias");
+        return el("div",{style:"margin-top:10px;display:flex;gap:8px;align-items:end;flex-wrap:wrap"},
+          g("Acesso até (inclusive)",evoDataInput(p.ate||"",(v,fin)=>{ if(fin&&v) set("ate","acesso até")(v); }),"width:150px"),
+          el("div",{style:"display:flex;gap:6px;align-items:center;padding-bottom:4px;flex-wrap:wrap"},el("span",{class:"hint",style:"margin:0"},"a partir de hoje:"),...EVO_INT_PRAZOS.map(prz)),
+          el("div",{style:"flex-basis:100%"},st)); })()
+      :el("div",{style:"display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:10px;align-items:end"},
         g("RQE (como sai na folha)",evoInp(p.rqe,set("rqe","RQE"),{placeholder:"Ex.: Medicina Intensiva: RQE 4070 (deixe vazio se não tiver)"})),
         el("label",{style:"display:flex;gap:6px;align-items:center;padding-bottom:9px;white-space:nowrap"},dk,"Aparece como diarista")),
       el("div",{class:"ev-sign",style:"margin-top:10px"},el("span",{class:"hint"},"Assinatura na folha: "),int?el("b",{},"não assina — sai “Elaborada por "+evoInternoTxt(p)+"” e a linha em branco para o médico"):el("b",{},evoAssinatura(p)))));
@@ -7883,9 +7901,11 @@ function evoCfgUsr(body){
       evoHist(n,`Médico novo: ${nome}`); re(); }},"+ Novo médico"),
     el("button",{class:"btn",type:"button",style:"margin-left:8px",onclick:()=>{
       const nm=prompt("Nome completo do novo interno:"); if(!nm||!nm.trim()) return;
-      const k="int_"+uid(), nome=nm.trim().replace(/\s+/g," ");
-      D.perfis[k]={nome,curto:nome.split(" ")[0],sexo:"M",grupo:"int",crm:"",rqe:"",diarista:false};
-      evoHist(n,`Interno novo: ${nome}`); re(); }},"+ Novo interno"),
+      const dd=prompt("Por quantos dias o interno terá acesso? (depois sai sozinho da lista do plantão)","30"); if(dd==null) return;
+      const nd=Math.max(1,Math.min(365,parseInt(dd,10)||30));
+      const k="int_"+uid(), nome=nm.trim().replace(/\s+/g," "), ate=evoDiasDepois(nd-1);
+      D.perfis[k]={nome,curto:nome.split(" ")[0],sexo:"M",grupo:"int",crm:"",rqe:"",diarista:false,ate};
+      evoHist(n,`Interno novo: ${nome} (acesso até ${fmtDate(ate,true)})`); re(); }},"+ Novo interno"),
     evoCfgHist(n));
 }
 
