@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Opção B · minimizado na rolagem</title><link rel="stylesheet" href="base.css"><script src="alvos.js"></script></head><body>
+<script>
+const mini=(cls,tit,sub,st)=>`<div class="al-mini ${cls}"><span class="al-ic">${ICO.alvo}</span><div class="tx"><b>${tit}</b><span>${sub}</span></div><span class="st">${st}</span><span class="ab">›</span></div>`;
+const dir=`<div class="al-mini-lista">${mini("","Alvos","Sepse + Neuro","4 fora")}
+<div class="al-mini-leg">Outros estados do mesmo aviso (só para comparação):</div>
+${mini("ok","Alvos","Pós-PCR","no alvo")}
+${mini("vazio","Alvos","sem perfil","escolher")}</div>`;
+const f=(t,n)=>`<div class="card fantasma"><h3>${t}</h3>${'<div class="lin"></div>'.repeat(n)}</div>`;
+const sv=f("Exame físico",3)+f("Dispositivos e acessos",2)+f("Antimicrobianos e culturas",2)+f("Conduta",3);
+let h=tela({cols:"cd",dir,sv,railAlvos:{n:4}});
+h=h.replace(/<div class="card fantasma"><h3>Alertas[\s\S]*?<\/div><\/div>/,"").replace(/<div class="card fantasma"><h3>Exame físico<\/h3><div class="lin"><\/div><div class="lin c"><\/div><\/div>\s*<\/div>/,"</div>");
+document.body.innerHTML=h+`<div class="mk">Opção B · rolando para longe dos sinais vitais: o card vira uma barra fina, fixa no topo da coluna direita</div>`;
+</script></body></html>
