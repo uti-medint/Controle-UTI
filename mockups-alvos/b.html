@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Opção B · Coluna direita</title><link rel="stylesheet" href="base.css"><script src="alvos.js"></script></head><body>
+<script>
+const q=location.search, ativos=["sepse","neuro"];
+const labs=`<div class="gv-lab">${[["Lactato","3,8","13/12 06h"],["Na","147","13/12 06h"],["Hb","8,1","13/12 06h"],["PaCO2","41","13/12 06h"],["Creatinina","1,6","13/12 06h"],["Plaquetas","98 mil","13/12 06h"]].map(r=>`<span>${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span>`).join("")}</div>`;
+let o, mk;
+if(/gaveta/.test(q)){ o={sv:cardSV(),gaveta:["Exames laboratoriais",labs],railOn:"Labs",railAlvos:{n:4}}; mk="Opção B · com outra gaveta aberta, o card se recolhe no botão “Alvos” da barra"; }
+else if(/alvos/.test(q)){ o={sv:cardSV({realce:true}),gaveta:["Alvos de sinais vitais",cardAlvos({ativos,compacto:true})],railOn:"Alvos",railAlvos:{n:4}}; mk="Opção B · card aberto pela barra (mesmo conteúdo, na gaveta)"; }
+else { o={cols:"cd",dir:cardAlvos({ativos}),sv:cardSV({realce:true}),railAlvos:{n:4},railOn:""}; mk="Opção B · coluna direita, ao lado da barra de atalhos"; }
+document.body.innerHTML=tela(o)+`<div class="mk">${mk}</div>`;
+</script></body></html>

@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Opção C · Dentro do card de sinais vitais</title><link rel="stylesheet" href="base.css"><script src="alvos.js"></script></head><body>
+<script>
+const ativos=["sepse","neuro"], J=juntar(ativos);
+const topo=`<div class="al-bar"><span class="al-ic">${ICO.alvo}</span><span class="t">Alvos</span>
+ ${ORDEM.map(id=>`<button class="al-chip${ativos.includes(id)?" on":""}">${ativos.includes(id)?"✓ ":""}${PERFIS[id].curto}</button>`).join("")}
+ <span class="sug">· sugerido pelos problemas (Choque séptico, TCE grave)</span><span class="sp"></span><span class="lk">Ver detalhes e fontes ›</span></div>`;
+const conf=PARAM.filter(([k])=>J[k]&&J[k].conflito).map(([k,l])=>`${l} ${J[k].conflito.map(c=>c[0]+" "+c[1]).join(" × ")} → <b>${faixa(J[k])}</b>`).join(" · ");
+const ex=ativos.flatMap(id=>PERFIS[id].extra).map(e=>`${e[0]} <b>${e[1]}</b>`).join(" · ");
+const rod=`<div class="al-bar2"><span class="cf">⚠ Perfis com alvos diferentes, vale o mais restritivo: ${conf}</span></div>
+<div class="al-bar2" style="border-top:0;margin-top:6px;padding-top:0"><span><span class="k">Outros alvos (referência)</span>${ex}</span></div>`;
+document.body.innerHTML=tela({sv:cardSV({inline:true,ativos,topo,rodape:rod,realce:true})})+`<div class="mk">Opção C · dentro do próprio card “Últimas 24h” (não usa as colunas)</div>`;
+</script></body></html>
