@@ -669,6 +669,55 @@ html.noite #loginOv .btn:not(.primary){background:transparent;border-color:#2e45
 .ev-gv-f{padding:10px 14px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;background:#f7faf9}
 .ev-gv .rowbox.cul-row{grid-template-columns:1fr 1fr 34px}.ev-gv .rowbox.cul-row>*:nth-child(3){grid-column:1/3}
 .ev-gv-ck{display:flex;gap:6px;align-items:center;font-size:13px;margin-right:auto}
+/* ---- Alvos de sinais vitais (informativo, só computador) ---- */
+.alv-bar{position:absolute;top:14px;right:104px;z-index:4;width:min(300px,calc((100vw - 1358px)/2 - 16px));display:none;align-items:center;gap:9px;text-align:left;
+  background:#fff;border:1px solid var(--line);border-left:4px solid #d99400;border-radius:12px;padding:9px 11px;box-shadow:0 6px 18px rgba(0,0,0,.08);font-size:13px;cursor:pointer;color:var(--ink)}
+.alv-bar:hover{box-shadow:0 6px 22px rgba(15,107,94,.18)}
+.alv-bar.ok{border-left-color:#2e7d32}.alv-bar.vazio{border-left-color:#9aa8a6}
+@media (min-width:1800px) and (hover:hover){#evoApp:not(.gv-open) .alv-bar{display:flex}}
+.alv-ic{color:var(--accent);background:var(--accent-soft);border-radius:9px;padding:5px;display:flex;flex:none}
+.alv-ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.alv-bar .tx{flex:1;min-width:0;line-height:1.25}.alv-bar .tx b{display:block;font-size:14px}
+.alv-bar .tx span{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alv-bar .st{font-weight:700;font-size:12px;border-radius:999px;padding:3px 9px;white-space:nowrap;background:#fff1cc;color:#8a5200;flex:none}
+.alv-bar.ok .st{background:#e3f2e4;color:#2e7d32}.alv-bar.vazio .st{background:#eef1f1;color:var(--muted)}
+.alv-bar .ab{color:var(--accent);font-weight:700;font-size:18px;line-height:1;flex:none}
+.ev-rail .ev-rail-alvos .n{background:#c77700}
+@media (max-width:1100px),(hover:none){.ev-rail .ev-rail-alvos,.ev-gv.alv-gv,.alv-bar{display:none!important}}
+.alv-aviso{margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.alv-i{display:flex;flex:none;margin-top:1px}.alv-i svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.alv-sug{display:flex;gap:7px;align-items:flex-start;flex-wrap:wrap;background:#eef6f4;border:1px solid #cfe5df;border-radius:8px;padding:7px 9px;font-size:12.5px;color:#24524a;margin-bottom:9px;line-height:1.35}
+.alv-sug>span:last-child,.alv-sug>span:nth-child(2){flex:1;min-width:0}
+.alv-sug.vazio{background:#f6f8f8;border-color:var(--line);color:var(--muted)}
+.alv-lk{border:0;background:none;padding:0;color:var(--accent);font-weight:700;font-size:12.5px;cursor:pointer;text-decoration:underline}
+.alv-chips{display:flex;flex-wrap:wrap;gap:6px}
+.alv-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+.alv-chip:hover{border-color:var(--accent);color:var(--accent)}
+.alv-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.alv-subs{display:flex;gap:8px;align-items:center;margin-top:9px;font-size:12.5px;color:var(--muted);font-weight:700}
+.alv-subs select.txt{flex:1;min-height:32px;padding:4px 8px;color:var(--accent);font-weight:700}
+.alv-conf{display:flex;gap:8px;background:#fff6e0;border:1px solid #ecc96b;color:#6b4c00;border-radius:8px;padding:8px 10px;margin:12px 0 2px;font-size:12.5px;line-height:1.35}
+.alv-conf ul{margin:4px 0 0;padding-left:16px}.alv-conf li{margin:1px 0}
+.alv-t{width:100%;border-collapse:collapse;margin-top:12px;table-layout:fixed;font-size:13.5px}
+.alv-t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:700;padding:4px 5px 5px;border-bottom:2px solid var(--line)}
+.alv-t th:first-child{width:84px}.alv-t th:nth-child(2){width:130px}
+.alv-t td{padding:6px 5px;border-bottom:1px solid #e8eeec;vertical-align:top;line-height:1.25}
+.alv-t td small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.alv-alvo{font-weight:700;color:var(--accent)}.alv-alvo.ref{color:var(--muted);font-weight:600}
+.alv-alvo.ref:after{content:" ref";font-size:10px;font-weight:700;background:#eef1f1;border-radius:3px;padding:0 3px;margin-left:3px;vertical-align:1px}
+.alv-alvo.imp{color:#a35f00}
+.alv-sem{color:#9aa8a6;font-size:12px}
+.alv-reg{display:inline-flex;gap:4px;align-items:center;font-weight:600}
+.alv-reg svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.alv-t tr.st-ok .alv-reg{color:#2e7d32}
+.alv-t tr.st-fora td{background:#fff8e6}.alv-t tr.st-fora .alv-reg,.alv-t tr.st-fora small.f{color:#a35f00}.alv-t tr.st-fora small.f{font-weight:600}
+.alv-t tr.st-indet .alv-reg,.alv-t tr.st-sem .alv-reg{color:var(--muted)}
+.alv-de{font-size:12px;color:var(--muted);margin:6px 0 0}
+.alv-ex{margin-top:12px;font-size:13px}
+.alv-st{font-size:11px;text-transform:uppercase;letter-spacing:.03em;font-weight:700;color:var(--muted);margin-bottom:4px}.alv-st small{text-transform:none;letter-spacing:0;font-weight:500}
+.alv-ex>div:not(.alv-st){display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted #e1e8e6}.alv-ex>div span{color:var(--muted)}.alv-ex b{text-align:right;font-weight:600}
+.alv-ft{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:11.5px;color:var(--muted);line-height:1.3}
+.alv-res{align-self:flex-start;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px}.alv-res.f{background:#fff1cc;color:#8a5200}.alv-res.o{background:#e3f2e4;color:#2e7d32}
 .ev-busca{margin:0 0 8px;font-size:13.5px;padding:7px 10px}
 .ev-tl{position:relative;margin-left:4px}
 .ev-tl-dia{font-weight:700;font-size:13px;color:var(--muted);text-transform:none;margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
@@ -961,9 +1010,9 @@ const LIST_NAMES = {
   examLab:"Exames laboratoriais (livres)", examRx:"Radiografias (livres)", examTc:"Tomografias (livres)", examRm:"Ressonâncias (livres)", examLivre:"Solicitação livre (exames)", espec:"Especialidades (parecer)"
 };
 const DEFAULT_LISTS = {
-  problemas:["Sepse","Choque séptico","Pneumonia associada à ventilação","Insuficiência respiratória aguda","SDRA","Lesão renal aguda","Pré-eclâmpsia grave","Eclâmpsia","Síndrome HELLP","Hemorragia pós-parto","Atonia uterina","Acretismo placentário","Histerectomia puerperal","Choque hemorrágico","Coagulopatia","Anemia","Distúrbio hidroeletrolítico","Diabetes descompensado","Cardiopatia","Insuficiência cardíaca","Edema agudo de pulmão","Tromboembolismo pulmonar","Crise convulsiva","Encefalopatia","Pós-parada cardiorrespiratória","Corioamnionite","Endometrite","Infecção de sítio cirúrgico","Pós-operatório de cesariana","Pós-operatório de laparotomia","Neoplasia ginecológica"],
+  problemas:["Sepse","Choque séptico","Pneumonia associada à ventilação","Insuficiência respiratória aguda","SDRA","Lesão renal aguda","Choque hemorrágico","Coagulopatia","Anemia","Distúrbio hidroeletrolítico","Diabetes descompensado","Cardiopatia","Insuficiência cardíaca","Edema agudo de pulmão","Tromboembolismo pulmonar","Crise convulsiva","Encefalopatia","Pós-parada cardiorrespiratória","Infecção de sítio cirúrgico","Pós-operatório de laparotomia"],
   atb:["Ampicilina","Ampicilina + Sulbactam","Amoxicilina + Clavulanato","Amicacina","Azitromicina","Cefazolina","Cefepime","Ceftazidima","Ceftazidima + Avibactam","Ceftriaxona","Ciprofloxacino","Clindamicina","Ertapenem","Fluconazol","Gentamicina","Imipenem","Levofloxacino","Linezolida","Meropenem","Metronidazol","Micafungina","Oxacilina","Penicilina cristalina","Piperacilina + Tazobactam","Polimixina B","Sulfametoxazol + Trimetoprima","Teicoplanina","Tigeciclina","Vancomicina"],
-  imagem:["RX de tórax","USG abdominal","USG obstétrica","USG transvaginal","USG à beira leito (POCUS)","TC de crânio","TC de tórax","TC de abdome","TC de pelve","Angiotomografia de tórax","RM de crânio","Ecocardiograma","Doppler venoso de MMII"],
+  imagem:["RX de tórax","USG abdominal","USG à beira leito (POCUS)","TC de crânio","TC de tórax","TC de abdome","TC de pelve","Angiotomografia de tórax","RM de crânio","Ecocardiograma","Doppler venoso de MMII"],
   pend:["Aguardando cultura","Aguardando resultado de exame","Aguardando vaga em enfermaria","Coletar exames da manhã","Solicitar hemocomponentes","Avaliação da cardiologia","Avaliação da nefrologia","Avaliação da fisioterapia","Avaliação da nutrição","Avaliação da cirurgia","Troca de acesso venoso","Alta da UTI"],
   interc:["Hipotensão","Hipertensão","Taquicardia","Bradicardia","Arritmia","Febre","Hipotermia","Hipoglicemia","Hiperglicemia","Dessaturação","Broncoaspiração","Agitação psicomotora","Convulsão","Rebaixamento do nível de consciência","Sangramento","Parada cardiorrespiratória","Intubação orotraqueal","Extubação acidental","Perda de acesso venoso","Retirada acidental de dispositivo","Queda","Início de droga vasoativa","Aumento de droga vasoativa","Transfusão de hemocomponente","Início de hemodiálise","Transferência de leito"],
   labEsp:["Procalcitonina","Lactato","BNP / NT-proBNP","Troponina","D-dímero","Galactomanana"],
@@ -972,7 +1021,7 @@ const DEFAULT_LISTS = {
   sCVC:["Jugular D","Jugular E","Subclávia D","Subclávia E","Femoral D","Femoral E"],
   sCDL:["Jugular D","Jugular E","Subclávia D","Subclávia E","Femoral D","Femoral E"],
   sDreno:["Tórax D","Tórax E","Mediastino","Abdominal","Pélvico","Subfascial","Subcutâneo","Kehr"],
-  achado:["Sem alterações","Derrame pleural","Consolidação","Infiltrado intersticial bilateral","Atelectasia","Pneumotórax","Edema pulmonar","Líquido livre em cavidade","Coleção pélvica","Restos placentários","Hematoma","Sem coleções","Hemorragia intracraniana","Isquemia cerebral","Trombose venosa profunda","Função ventricular reduzida"],
+  achado:["Sem alterações","Derrame pleural","Consolidação","Infiltrado intersticial bilateral","Atelectasia","Pneumotórax","Edema pulmonar","Líquido livre em cavidade","Coleção pélvica","Hematoma","Sem coleções","Hemorragia intracraniana","Isquemia cerebral","Trombose venosa profunda","Função ventricular reduzida"],
   sCultura:["Hemocultura","Urocultura","Aspirado traqueal","Lavado broncoalveolar","Ponta de cateter","Secreção de ferida operatória","Líquido ascítico","Líquido pleural","Líquor","Swab retal","Secreção vaginal"],
   germe:["Escherichia coli","Klebsiella pneumoniae","Pseudomonas aeruginosa","Acinetobacter baumannii","Enterobacter cloacae","Proteus mirabilis","Serratia marcescens","Stenotrophomonas maltophilia","Staphylococcus aureus","Staphylococcus coagulase negativo","Enterococcus faecalis","Enterococcus faecium","Streptococcus agalactiae","Candida albicans","Candida não-albicans"],
   perfil:["Pan-sensível","MSSA","MRSA","ESBL","AmpC","KPC","Carbapenemase (resistente a carbapenêmicos)","Pseudomonas resistente a carbapenêmicos","VRE","Multirresistente (MDR)","Extensivamente resistente (XDR)","Sensível a carbapenêmicos","Sensível a polimixina"],
@@ -983,9 +1032,18 @@ const DEFAULT_LISTS = {
   sOutros:["Jugular D","Jugular E","Subclávia D","Subclávia E","Femoral D","Femoral E","Radial D","Radial E","Braço D","Braço E","Tórax D","Tórax E","Abdome"],
   examLab:[], examRx:[], examTc:[], examRm:[], examLivre:[],
   espec:["Cardiologia","Cirurgia geral","Cirurgia vascular","Endocrinologia","Gastroenterologia","Ginecologia e obstetrícia","Hematologia","Infectologia","Nefrologia","Neurocirurgia","Neurologia","Oncologia","Ortopedia","Pneumologia","Psiquiatria","Urologia"],
-  cirurgia:["Cesariana","Histerectomia total abdominal","Histerectomia subtotal","Laparotomia exploradora","Relaparotomia","Curetagem uterina","Drenagem de abscesso","Desbridamento de ferida operatória","Ressutura de parede","Traqueostomia","Embolização de artérias uterinas","Ligadura de artérias hipogástricas"],
+  cirurgia:["Laparotomia exploradora","Relaparotomia","Drenagem de abscesso","Desbridamento de ferida operatória","Ressutura de parede","Traqueostomia","Ligadura de artérias hipogástricas"],
   procP:["Passagem de CVC","Passagem de acesso arterial (PAI)","Intubação orotraqueal","Traqueostomia","Drenagem torácica","Paracentese","Toracocentese","Punção lombar","Cateter de hemodiálise","PICC","Passagem de SNE","Endoscopia digestiva alta","Broncoscopia","Retirada de dreno","Curativo extenso"]
 };
+/* UTI adulta geral: os itens obstétricos e ginecológicos saíram das listas padrão. Esta limpeza tira também das listas já
+   gravadas no servidor (quem tem a lista antiga recebe a nova). O que já está registrado nos pacientes não muda. */
+const LISTAS_FORA={"problemas": ["Pré-eclâmpsia grave", "Eclâmpsia", "Síndrome HELLP", "Hemorragia pós-parto", "Atonia uterina", "Acretismo placentário", "Histerectomia puerperal", "Corioamnionite", "Endometrite", "Pós-operatório de cesariana", "Neoplasia ginecológica"], "imagem": ["USG obstétrica", "USG transvaginal"], "achado": ["Restos placentários"], "cirurgia": ["Cesariana", "Histerectomia total abdominal", "Histerectomia subtotal", "Curetagem uterina", "Embolização de artérias uterinas"]};
+function listasLimpa(k){
+  let mud=false;
+  (k?[k]:Object.keys(LISTAS_FORA)).forEach(n=>{ const L=SHARED.lists[n], F=LISTAS_FORA[n]; if(!Array.isArray(L)||!F) return;
+    const fora=new Set(F.map(norm)), nv=L.filter(x=>!fora.has(norm(x))); if(nv.length!==L.length){ SHARED.lists[n]=nv; mud=true; } });
+  return mud;
+}
 const DEVS=[["svd","SVD"],["sne","SNE"],["gtt","GTT"],["tot","TOT"],["tqt","TQT"],["avp","AVP"],["cvc","CVC"],["cdl","CDL"],["pa","Punção arterial"],["dreno","Dreno"]];
 const SITED={cvc:"sCVC",cdl:"sCDL",pa:"sPA",dreno:"sDreno"};
 const THRESH=10;                      /* citações para um texto novo entrar na lista de sugestões */
@@ -1155,6 +1213,7 @@ function buildAll(raw){
   const legacy=raw.beds&&!raw.med;           /* formato antigo: só o passômetro médico */
   SHARED.lists=(raw.lists&&typeof raw.lists==="object")?raw.lists:{};
   for(const k in DEFAULT_LISTS) if(!Array.isArray(SHARED.lists[k])) SHARED.lists[k]=DEFAULT_LISTS[k].slice();
+  listasLimpa();
   SHARED.logo=raw.logo||""; SHARED.logoRatio=raw.logoRatio||0;
   SHARED.pocus=Array.isArray(raw.pocus)?raw.pocus:[];
   SHARED.ped=Array.isArray(raw.ped)?raw.ped:[];
@@ -2858,7 +2917,7 @@ async function pushDirty(force){
         if(cur&&isPristine(n)){ applyRemote({part:n,v:cur.v,value:cur.value,by:cur.by}); continue; }
         if(isImmutable(n)&&cur){ applyRemote({part:n,v:cur.v,value:cur.value,by:cur.by}); continue; }   /* arquivo/histórico já gravado por outro computador */
         if(n.startsWith("reg:")&&cur){ versions[n]=cur.v; regMerge(getPart(n),cur.value); regPromoteAll(); again=true; continue; }
-        if(n.startsWith("list:")&&cur){ versions[n]=cur.v; S.lists[n.slice(5)]=unionList(S.lists[n.slice(5)],cur.value); again=true; continue; }
+        if(n.startsWith("list:")&&cur){ versions[n]=cur.v; S.lists[n.slice(5)]=unionList(S.lists[n.slice(5)],cur.value); listasLimpa(n.slice(5)); again=true; continue; }
         /* folhas da Evolução médica: junta campo a campo (o que eu mudei + o que o outro computador mudou) */
         if(n.startsWith("evo:")&&cur&&cur.value){ let base={}; try{ if(synced[n]) base=JSON.parse(synced[n]); }catch(e){}
           if(base){ EVO_DOCS[n]=evoMerge3(base,getPart(n),cur.value); versions[n]=cur.v; synced[n]=JSON.stringify(cur.value); again=true; if(view==="evo") needRender=true; continue; } }
@@ -3090,6 +3149,7 @@ function onRemote(ev){
     const k=ev.part.slice(5); versions[ev.part]=ev.v;
     if(dirty){ SHARED.lists[k]=unionList(SHARED.lists[k]||[],ev.value); save(); }
     else { SHARED.lists[k]=ev.value; synced[ev.part]=serialize(ev.part); }
+    if(listasLimpa(k)) save();
     return;
   }
   if(dirty&&mesclaAuto(ev)) return;   /* mexemos em campos diferentes: junta sem perguntar */
@@ -7918,14 +7978,16 @@ const EVO_GAV_IC={
   exam:'<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/></svg>',
   pocus:'<svg viewBox="0 0 24 24"><path d="M12 3c-1.5 0-3 1-3 3v3H7a2 2 0 0 0-2 2v1h14v-1a2 2 0 0 0-2-2h-2V6c0-2-1.5-3-3-3z"/><path d="M5 12l1.5 8h11L19 12"/></svg>',
   par:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
-  cul:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="10" cy="10" r="1.5"/><circle cx="14.5" cy="13.5" r="1.5"/><circle cx="9.5" cy="15" r="1"/></svg>'};
-const EVO_GAV=[["pass","Passômetro","Passômetro médico"],["exam","Exames","Pedido de exames"],["pocus","POCUS","POCUS"],["par","Pareceres","Pareceres"],["cul","Culturas","Culturas"]];
+  cul:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="10" cy="10" r="1.5"/><circle cx="14.5" cy="13.5" r="1.5"/><circle cx="9.5" cy="15" r="1"/></svg>',
+  alvos:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>'};
+const EVO_GAV=[["pass","Passômetro","Passômetro médico"],["exam","Exames","Pedido de exames"],["pocus","POCUS","POCUS"],["par","Pareceres","Pareceres"],["cul","Culturas","Culturas"],["alvos","Alvos","Alvos de sinais vitais"]];
 function evoVolta(){ if(!VOLTA_EVO) return false; VOLTA_EVO=false; VOLTA=null; showView("evo"); return true; }
 function evoGavBed(){ const b=EVO.sel&&SV.med.beds.find(x=>x.id===EVO.sel); return b&&b.nome?b:null; }
 function evoGavConta(k,b){
   if(k==="pass") return pfLines(b).length+(b.pend||[]).filter(t=>String(t||"").trim()).length;
   if(k==="par") return parDoLeito(b).filter(r=>!parRespondido(r)).length;
   if(k==="cul") return culValidas(b.culturas).filter(c=>culRes(c)==="pend").length;
+  if(k==="alvos") return alvAvalia(b).nFora;
   return 0;
 }
 /* abre a tela completa já com o paciente; o "voltar" de lá traz de volta para a evolução */
@@ -7974,7 +8036,7 @@ function evoGavRail(b){
   const k=EVO.gav||"";
   return el("nav",{class:"ev-rail","aria-label":"Atalhos do paciente"},...EVO_GAV.map(([id,curto,longo])=>{
     const n=evoGavConta(id,b);
-    return el("button",{type:"button",class:k===id?"on":"",title:longo,"aria-pressed":String(k===id),onclick:()=>{ EVO.gav=k===id?"":id; renderEvo(); }},
+    return el("button",{type:"button",class:(k===id?"on":"")+(id==="alvos"?" ev-rail-alvos":""),title:longo,"aria-pressed":String(k===id),onclick:()=>{ EVO.gav=k===id?"":id; renderEvo(); }},
       el("span",{class:"ic",html:EVO_GAV_IC[id]}),curto,n?el("span",{class:"n"},String(n)):null);
   }));
 }
@@ -7987,15 +8049,216 @@ function evoGavRedraw(){
 function evoGavDrawer(b){
   const k=EVO.gav, def=EVO_GAV.find(x=>x[0]===k);
   const body=el("div",{class:"ev-gv-b"}), foot=el("div",{class:"ev-gv-f"});
-  const box=el("aside",{class:"ev-gv",id:"evoGav"},
+  const box=el("aside",{class:"ev-gv"+(k==="alvos"?" alv-gv":""),id:"evoGav"},
     el("div",{class:"ev-gv-h"},el("span",{class:"ic",html:EVO_GAV_IC[k]}),el("h3",{},def[2],el("small",{},bedLabel(b)+" · "+b.nome)),
-      el("button",{class:"btn small",type:"button",onclick:()=>evoIrPara(k,b)},"Abrir tela completa"),
+      k==="alvos"?null:el("button",{class:"btn small",type:"button",onclick:()=>evoIrPara(k,b)},"Abrir tela completa"),
       el("button",{class:"btn small",type:"button","aria-label":"Fechar",onclick:()=>{ EVO.gav=""; renderEvo(); }},"✕")),body,foot);
-  ({pass:evoGavPass,exam:evoGavExam,pocus:evoGavPocus,par:evoGavPar,cul:evoGavCul})[k](b,body,foot);
+  ({pass:evoGavPass,exam:evoGavExam,pocus:evoGavPocus,par:evoGavPar,cul:evoGavCul,alvos:evoGavAlvos})[k](b,body,foot);
   if(!foot.childNodes.length) foot.remove();
   return box;
 }
 const evoGavSec=(t,...k)=>el("div",{class:"ev-gv-s"},el("h4",{},t),...k);
+/* ---- Alvos de sinais vitais: card INFORMATIVO da evolução médica (só computador, nunca impresso).
+   Compara o que já foi registrado nas últimas 24h/12h com os alvos de diretrizes do perfil do paciente.
+   Grava só o perfil escolhido, em texto: evc.alvos = "sepse,neuro;TCE grave" (sem isso, vale a sugestão pela lista de problemas).
+   tipo "alvo" = meta de diretriz (entra na contagem "fora do alvo"); "ref" = faixa de referência (comparação neutra). ---- */
+const ALV_NEURO={
+  "TCE grave":{fonte:"Brain Trauma Foundation 2016",
+    p:{pas:{lo:110,tipo:"alvo",nota:"≥ 100 se 50–69 a"},pam:{lo:80,tipo:"alvo",nota:"sem PIC (PPC ≥ 60)"},sat:{lo:94,tipo:"alvo",nota:"nunca < 90"},
+       temp:{hi:37.5,tipo:"alvo",nota:"normotermia"},glic:{lo:140,hi:180,tipo:"alvo"}},
+    extra:[["PPC","60–70 mmHg"],["PIC","< 22 mmHg"],["PaCO2","35–45 mmHg"],["Na","135–145 (até 155 em osmoterapia)"],["Hb","≥ 7 g/dL"],["Cabeceira","30°"]]},
+  "AVC isquêmico":{fonte:"AHA/ASA 2019",
+    p:{pas:{hi:220,tipo:"alvo",nota:"tratar se ≥ 220/120"},sat:{lo:94,tipo:"alvo"},temp:{hi:38,tipo:"alvo",nota:"tratar febre"},glic:{lo:140,hi:180,tipo:"alvo"}},
+    extra:[["PAD","≤ 120 mmHg"]]},
+  "AVCi pós-trombólise":{fonte:"AHA/ASA 2019",
+    p:{pas:{hi:180,tipo:"alvo",nota:"≤ 180/105 nas 24 h"},sat:{lo:94,tipo:"alvo"},temp:{hi:38,tipo:"alvo",nota:"tratar febre"},glic:{lo:140,hi:180,tipo:"alvo"}},
+    extra:[["PAD","≤ 105 mmHg nas 24 h"]]},
+  "AVC hemorrágico":{fonte:"AHA/ASA 2022",
+    p:{pas:{lo:130,hi:150,tipo:"alvo",nota:"alvo 140; evitar < 130"},sat:{lo:94,tipo:"alvo"},temp:{hi:38,tipo:"alvo",nota:"tratar febre"},glic:{lo:80,hi:180,tipo:"alvo",nota:"evitar hipo e hiperglicemia"}},
+    extra:[["PA","evitar picos e quedas bruscas"]]},
+  "HSA":{fonte:"AHA/ASA 2023",
+    p:{pas:{hi:160,tipo:"alvo",nota:"até tratar o aneurisma"},sat:{lo:94,tipo:"alvo"},temp:{hi:37.5,tipo:"alvo",nota:"normotermia"},glic:{lo:80,hi:180,tipo:"alvo",nota:"evitar hipo e hiperglicemia"}},
+    extra:[["Na","135–145 (evitar hiponatremia)"],["Volemia","euvolemia"]]}
+};
+const ALV_PERFIS={
+  sepse:{nome:"Sepse / choque séptico",curto:"Sepse",fonte:"Surviving Sepsis Campaign 2021",
+    p:{pam:{lo:65,tipo:"alvo",nota:"vasopressor se abaixo"},sat:{lo:92,hi:96,tipo:"alvo",nota:"evitar hiperóxia"},glic:{lo:144,hi:180,tipo:"alvo",nota:"insulina se ≥ 180"},
+       diu:{lo:0.5,tipo:"alvo"},temp:{tipo:"ref",txt:"sem alvo",nota:"não resfriar de rotina"}},
+    extra:[["Lactato","em queda a cada 2–4 h"],["TEC","≤ 3 s"]]},
+  neuro:{nome:"Neurocrítico",curto:"Neuro"},
+  hemo:{nome:"Choque hemorrágico",curto:"Hemorrágico",fonte:"Diretriz europeia de trauma 2023",
+    p:{pas:{lo:80,hi:90,tipo:"alvo",nota:"até controlar o sangramento, sem TCE"},pam:{lo:50,hi:60,tipo:"alvo",nota:"idem · com TCE: ≥ 80"},temp:{lo:36,tipo:"alvo",nota:"evitar hipotermia"}},
+    extra:[["Hb","7–9 g/dL"],["Ca iônico","≥ 1,1 mmol/L"],["Fibrinogênio","≥ 1,5 g/L"]]},
+  pcr:{nome:"Pós-parada (PCR)",curto:"Pós-PCR",fonte:"ERC/ESICM 2021 · AHA 2025",
+    p:{pam:{lo:65,tipo:"alvo"},pas:{lo:90,tipo:"alvo"},sat:{lo:94,hi:98,tipo:"alvo"},temp:{hi:37.7,tipo:"alvo",nota:"evitar febre por 72 h"},
+       glic:{lo:140,hi:180,tipo:"alvo"},diu:{lo:0.5,tipo:"alvo"}},
+    extra:[["PaCO2","35–45 mmHg"]]},
+  ic:{nome:"IC / congesto",curto:"IC",fonte:"ESC Insuficiência cardíaca 2021/2023",
+    p:{pas:{lo:90,tipo:"alvo"},pam:{lo:65,tipo:"alvo"},sat:{lo:90,tipo:"alvo",nota:"O2 se abaixo"},fr:{hi:25,tipo:"ref",nota:"> 25: considerar VNI"},
+       fc:{hi:110,tipo:"ref",nota:"se FA"},diu:{tipo:"ref",txt:"100–150 mL/h",nota:"nas 6 h após o diurético"}},
+    extra:[["Natriurese","≥ 50–70 mEq/L em 2 h"]]},
+  geral:{nome:"Paciente geral",curto:"Geral",fonte:"SSC 2021 · BTS 2017 · NICE-SUGAR · KDIGO",
+    p:{pam:{lo:65,tipo:"alvo"},fc:{lo:60,hi:100,tipo:"ref"},fr:{lo:12,hi:20,tipo:"ref"},sat:{lo:92,hi:96,tipo:"alvo",nota:"88–92 se DPOC com retenção"},
+       temp:{lo:36,hi:37.9,tipo:"ref",nota:"febre ≥ 38,3"},glic:{lo:140,hi:180,tipo:"alvo"},diu:{lo:0.5,tipo:"alvo"}},
+    extra:[]}
+};
+const ALV_ORDEM=["sepse","neuro","hemo","pcr","ic","geral"];
+const ALV_PARAM=[["pam","PAM","mmHg"],["pas","PAS","mmHg"],["fc","FC","bpm"],["fr","FR","irpm"],["sat","SatO2","%"],["temp","Temp.","°C"],["glic","Glicemia","mg/dL"],["diu","Diurese","mL/kg/h"]];
+const ALV_IC={
+  alvo:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
+  warn:'<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg>',
+  ok:'<svg viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg>',
+  info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>'};
+function alvPerfil(id,sub){
+  if(id!=="neuro") return ALV_PERFIS[id];
+  const s=ALV_NEURO[sub]?sub:"TCE grave", n=ALV_NEURO[s];
+  return {nome:"Neurocrítico · "+s,curto:"Neuro",fonte:n.fonte,p:n.p,extra:n.extra};
+}
+/* sugestão pela lista de problemas do passômetro */
+const ALV_SUG=[["sepse",/sepse|septic/],
+  ["neuro",/\btce\b|trauma(tismo)? cranio|cranioencef|\bavc|acidente vascular|\bhsa\b|subaracn|hemorragia intra(parenquim|cranian|cerebral)|hematoma (sub|extra)dural|encefalopat|convuls|epilep|neurocrit/],
+  ["hemo",/choque hemorrag/],
+  ["pcr",/pos.?parada|parada cardi|pos.?pcr/],
+  ["ic",/insuficiencia cardiaca|\bicc\b|edema agudo de pulm|\beap\b/]];
+function alvSugere(b){
+  const p=[], mot=[]; let sub="";
+  (b.problemas||[]).forEach(t=>{ const n=norm(t);
+    ALV_SUG.forEach(([id,re])=>{ if(!re.test(n)) return; if(!p.includes(id)) p.push(id); if(!mot.includes(t)) mot.push(t);
+      if(id==="neuro"&&!sub){
+        if(/\bhsa\b|subaracn/.test(n)) sub="HSA";
+        else if(/\bavc/.test(n)&&/hemorr|\bavch\b/.test(n)||/hemorragia intra(parenquim|cerebral)/.test(n)) sub="AVC hemorrágico";
+        else if(/\bavc/.test(n)&&/trombol/.test(n)) sub="AVCi pós-trombólise";
+        else if(/\bavc|acidente vascular/.test(n)) sub="AVC isquêmico";
+        else if(/\btce\b|trauma(tismo)? cranio|cranioencef|hematoma/.test(n)) sub="TCE grave";
+      } }); });
+  return {p:ALV_ORDEM.filter(x=>p.includes(x)),sub:sub||"TCE grave",mot};
+}
+function alvEstado(b){
+  const sg=alvSugere(b), v=String(evoC(b.id).alvos||"");
+  if(!v) return {p:sg.p,sub:sg.sub,auto:true,sg};
+  const [ps,sub]=v.split(";");
+  return {p:ALV_ORDEM.filter(x=>String(ps||"").split(",").includes(x)),sub:ALV_NEURO[sub]?sub:sg.sub,auto:false,sg};
+}
+function alvSalva(b,p,sub){ evoSet(b.id,"alvos",ALV_ORDEM.filter(x=>p.includes(x)).join(",")+";"+(sub||"TCE grave")); renderEvo(); }
+/* vários perfis: vale o mais restritivo (maior mínimo, menor máximo); diferença entre perfis vira "conflito" destacado */
+const alvNf=v=>String(v).replace(".",",");
+function alvFaixa(a){ if(!a) return "—"; if(a.impossivel) return "conflito"; if(a.txt) return a.txt;
+  if(a.lo!=null&&a.hi!=null) return alvNf(a.lo)+"–"+alvNf(a.hi); if(a.lo!=null) return "≥ "+alvNf(a.lo); if(a.hi!=null) return "≤ "+alvNf(a.hi); return "—"; }
+function alvJunta(ps,sub){
+  const out={};
+  ALV_PARAM.forEach(([k])=>{
+    const xs=ps.map(id=>{ const P=alvPerfil(id,sub); return Object.assign({curto:P.curto},P.p[k]||{}); }).filter(x=>x.tipo);
+    if(!xs.length){ out[k]=null; return; }
+    const al=xs.filter(x=>x.tipo==="alvo"), base=al.length?al:xs;
+    const los=base.filter(x=>x.lo!=null), his=base.filter(x=>x.hi!=null);
+    const lo=los.length?Math.max(...los.map(x=>x.lo)):null, hi=his.length?Math.min(...his.map(x=>x.hi)):null;
+    const difs=new Set(base.map(x=>(x.lo==null?"":x.lo)+"|"+(x.hi==null?"":x.hi)+"|"+(x.txt||""))).size>1;
+    const dono=base.find(x=>(lo==null||x.lo===lo)&&(hi==null||x.hi===hi))||base[0];
+    out[k]={lo,hi,tipo:al.length?"alvo":"ref",txt:lo==null&&hi==null?dono.txt||"":"",nota:dono.nota||"",
+      conflito:difs?base.map(x=>[x.curto,alvFaixa(x)]):null,impossivel:lo!=null&&hi!=null&&lo>hi};
+  });
+  return out;
+}
+/* o registrado: evolução aberta deste paciente ou, se não estiver aberta, a última */
+function alvRegistrado(b){
+  const L=evoDiaLista(b.id); if(!L.length) return null;
+  const key=EVO.evoKey&&L.includes(EVO.evoKey)?EVO.evoKey:L[L.length-1], d=EVO_DOCS[key]; if(!d) return null;
+  const sv=d.sv||{}, horas=/:D$/.test(key)?24:12, R={};
+  const fx=s=>{ const m=String(s||"").match(/\d+(?:[.,]\d+)?/g); if(!m) return null; const v=m.map(x=>+x.replace(",",".")); const a=Math.min(...v), z=Math.max(...v); return {min:a,max:z,txt:a===z?alvNf(a):alvNf(a)+"–"+alvNf(z)}; };
+  ["fc","fr","sat"].forEach(k=>{ R[k]=fx(sv[k]); });
+  const pa=evoPAM(sv.pamin), pz=evoPAM(sv.pamax);
+  if(pa!=null||pz!=null){ const a=Math.min(pa==null?pz:pa,pz==null?pa:pz), z=Math.max(pa==null?pz:pa,pz==null?pa:pz); R.pam={min:a,max:z,txt:a===z?String(a):a+"–"+z}; }
+  else { const u=evoPAMum(sv); if(u!=null) R.pam={min:u,max:u,txt:String(u)}; }
+  const sis=v=>{ const m=String(v||"").match(/(\d{2,3})\s*[x×X\/]/); return m?+m[1]:null; }, s1=sis(sv.pamin), s2=sis(sv.pamax);
+  if(s1!=null||s2!=null){ const a=Math.min(s1==null?s2:s1,s2==null?s1:s2), z=Math.max(s1==null?s2:s1,s2==null?s1:s2); R.pas={min:a,max:z,txt:a===z?String(a):a+"–"+z}; }
+  if(sv.feb==="sim"){ const t=evoNum(sv.tmax); R.temp=t!=null?{min:null,max:t,txt:"Tmáx "+alvNf(t),obs:"sem a temperatura mínima"}:{min:null,max:38,piso:true,txt:"> 38",obs:"sem a Tmáx anotada"}; }
+  else if(sv.feb==="nao") R.temp={min:null,max:38,teto:true,txt:"≤ 38",obs:"registro só diz se passou de 38"};
+  if(sv.hgt==="sim") R.glic={min:null,max:150,piso:true,txt:"> 150"+(sv.hgtX?" ("+sv.hgtX+"×)":""),obs:"registro só diz se passou de 150"};
+  else if(sv.hgt==="nao") R.glic={min:null,max:150,teto:true,txt:"≤ 150",obs:"registro só diz se passou de 150"};
+  if(sv.diuNQ) R.diu={indet:true,txt:"não quantificada",obs:"sem SVD"};
+  else { const di=evoNum(sv.diu), kg=evoNum(evoC(b.id).peso);
+    if(di!=null&&kg) { const v=+(di/kg/horas).toFixed(2); R.diu={min:v,max:v,txt:alvNf(v)}; }
+    else if(di!=null) R.diu={indet:true,txt:"falta o peso",obs:"cadastre o peso"}; }
+  return {R,horas,rot:evoDiaRotulo(key)};
+}
+function alvCompara(a,r){
+  if(!r) return {st:"sem",txt:"—"};
+  if(!a||a.impossivel||(a.lo==null&&a.hi==null)) return {st:"sem",txt:r.txt};
+  if(r.indet) return {st:"indet",txt:r.txt,obs:r.obs};
+  const f=[]; let ind=false;
+  if(a.lo!=null){ if(r.min==null) ind=true; else if(r.min<a.lo) f.push("abaixo"); }
+  if(a.hi!=null){
+    if(r.piso){ if(r.max>=a.hi) f.push("acima"); else ind=true; }
+    else if(r.teto){ if(r.max>a.hi) ind=true; }
+    else if(r.max!=null&&r.max>a.hi) f.push("acima"); }
+  if(f.length) return {st:a.tipo==="alvo"?"fora":"refora",txt:r.txt,onde:f.join(" e ")};
+  if(ind) return {st:"indet",txt:r.txt,obs:r.obs||"sem o dado completo"};
+  return {st:"ok",txt:r.txt};
+}
+function alvAvalia(b){
+  const E=alvEstado(b), J=alvJunta(E.p,E.sub), RG=alvRegistrado(b), R=RG?RG.R:{};
+  const rows=ALV_PARAM.map(([k,l,u])=>({k,l,u,a:J[k],c:alvCompara(J[k],R[k])}));
+  return {E,J,RG,rows,nFora:E.p.length?rows.filter(x=>x.c.st==="fora").length:0,nComp:E.p.length?rows.filter(x=>x.c.st==="fora"||x.c.st==="ok").length:0};
+}
+/* barra sempre recolhida, no topo da coluna direita: o card abre na gaveta */
+function alvBarra(b){
+  const A=alvAvalia(b), sem=!A.E.p.length;
+  const cls=sem?" vazio":A.nFora?"":A.nComp?" ok":" vazio";
+  const st=sem?"escolher":A.nFora?A.nFora+" fora":A.nComp?"no alvo":"sem dados";
+  const sub=sem?"sem perfil":A.E.p.map(id=>ALV_PERFIS[id].curto).join(" + ");
+  return el("button",{class:"alv-bar"+cls,type:"button",title:"Alvos de sinais vitais (informativo, não entra na impressão). Clique para abrir.",
+    onclick:()=>{ EVO.gav="alvos"; renderEvo(); }},
+    el("span",{class:"alv-ic",html:ALV_IC.alvo}),el("span",{class:"tx",title:A.E.p.includes("neuro")?"Neurocrítico: "+A.E.sub:""},el("b",{},"Alvos"),el("span",{},sub)),el("span",{class:"st"},st),el("span",{class:"ab"},"›"));
+}
+function evoGavAlvos(b,body){
+  const A=alvAvalia(b), E=A.E, sg=E.sg;
+  body.append(el("p",{class:"alv-aviso"},"Informativo: compara o registrado com alvos de diretrizes. Não muda a conduta, os registros nem a impressão."));
+  if(E.auto&&E.p.length) body.append(el("div",{class:"alv-sug"},el("span",{class:"alv-i",html:ALV_IC.info}),el("span",{},"Sugerido pelos problemas: ",el("b",{},sg.mot.join(", ")),". Clique para trocar.")));
+  else if(E.auto) body.append(el("div",{class:"alv-sug vazio"},el("span",{class:"alv-i",html:ALV_IC.info}),el("span",{},"Não identifiquei um perfil na lista de problemas. Escolha um ou mais:")));
+  else body.append(el("div",{class:"alv-sug vazio"},el("span",{class:"alv-i",html:ALV_IC.info}),el("span",{},"Perfil escolhido pelo médico. "),
+    el("button",{class:"alv-lk",type:"button",onclick:()=>{ evoSet(b.id,"alvos",""); renderEvo(); }},sg.p.length?"Voltar à sugestão pelos problemas":"Limpar a escolha")));
+  body.append(el("div",{class:"alv-chips"},...ALV_ORDEM.map(id=>{ const on=E.p.includes(id);
+    return el("button",{class:"alv-chip"+(on?" on":""),type:"button","aria-pressed":String(on),title:ALV_PERFIS[id].nome,
+      onclick:()=>alvSalva(b,on?E.p.filter(x=>x!==id):E.p.concat(id),E.sub)},(on?"✓ ":"")+ALV_PERFIS[id].curto); })));
+  if(E.p.includes("neuro")){
+    const s=el("select",{class:"txt"},...Object.keys(ALV_NEURO).map(k=>{ const o=el("option",{value:k},k); if(k===E.sub) o.selected=true; return o; }));
+    s.onchange=()=>alvSalva(b,E.p,s.value);
+    body.append(el("div",{class:"alv-subs"},el("span",{},"Neurocrítico:"),s));
+  }
+  if(!E.p.length) return;
+  const conf=A.rows.filter(r=>r.a&&r.a.conflito);
+  if(conf.length) body.append(el("div",{class:"alv-conf"},el("span",{class:"alv-i",html:ALV_IC.warn}),el("div",{},el("b",{},"Alvos diferentes entre os perfis"),
+    " · vale o mais restritivo",el("ul",{},...conf.map(r=>el("li",{},r.l+": "+r.a.conflito.map(c=>c[0]+" "+c[1]).join(" × ")+" → ",
+      r.a.impossivel?el("b",{},"não se conciliam: decidir caso a caso"):el("b",{},alvFaixa(r.a))))))));
+  const RG=A.RG;
+  body.append(el("table",{class:"alv-t"},
+    el("thead",{},el("tr",{},el("th",{},"Sinal"),el("th",{},"Alvo"),el("th",{},RG?"Registrado "+RG.horas+"h":"Registrado"))),
+    el("tbody",{},...A.rows.map(r=>{ const a=r.a, c=r.c;
+      return el("tr",{class:"st-"+c.st},
+        el("td",{},el("b",{},r.l),el("small",{},r.u)),
+        el("td",{},a?el("span",{class:"alv-alvo"+(a.tipo==="ref"?" ref":"")+(a.impossivel?" imp":"")},alvFaixa(a)):el("span",{class:"alv-sem"},"sem alvo"),a&&a.nota&&!a.impossivel?el("small",{},a.nota):null),
+        el("td",{},el("span",{class:"alv-reg",html:(c.st==="ok"?ALV_IC.ok:c.st==="fora"?ALV_IC.warn:"")+esc(c.txt)}),
+          c.st==="fora"?el("small",{class:"f"},c.onde+" do alvo"):c.st==="refora"?el("small",{},c.onde+" da referência"):c.st==="indet"?el("small",{},c.obs||""):null)); }))));
+  body.append(el("p",{class:"alv-de"},RG?"Registrado na evolução "+RG.rot.toLowerCase()+".":"Ainda não há evolução diária deste paciente para comparar."));
+  const ex=E.p.flatMap(id=>alvPerfil(id,E.sub).extra);
+  if(ex.length) body.append(el("div",{class:"alv-ex"},el("div",{class:"alv-st"},"Outros alvos do perfil ",el("small",{},"(só referência, não comparados)")),
+    ...ex.map(e=>el("div",{},el("span",{},e[0]),el("b",{},e[1])))));
+  body.append(el("div",{class:"alv-ft"},el("span",{class:"alv-res "+(A.nFora?"f":"o")},A.nFora?A.nFora+" fora do alvo":A.nComp?"Tudo no alvo":"Sem registro para comparar"),
+    el("span",{},"Fontes: "+E.p.map(id=>alvPerfil(id,E.sub).fonte).join(" · "))));
+}
+/* ao digitar os sinais vitais, a barra, o número no botão e o card aberto acompanham */
+let alvTimer=0;
+function alvRefresh(){
+  clearTimeout(alvTimer);
+  alvTimer=setTimeout(()=>{
+    if(view!=="evo") return; const b=evoGavBed(); if(!b) return;
+    if(EVO.gav==="alvos"){ evoGavRedraw(); return; }
+    const o=document.querySelector("#evoApp .alv-bar"); if(o) o.replaceWith(alvBarra(b));
+    const r=document.querySelector("#evoApp .ev-rail"); if(r) r.replaceWith(evoGavRail(b));
+  },350);
+}
+document.addEventListener("input",e=>{ if(e.target&&e.target.closest&&e.target.closest("#evoApp section.editor")) alvRefresh(); });
+document.addEventListener("change",e=>{ if(e.target&&e.target.closest&&e.target.closest("#evoApp section.editor")) alvRefresh(); });
 function evoGavPass(b,body,foot){
   const pr=precTxt(b);
   if(pr) body.append(el("div",{class:"ev-gv-prec"},"Precaução: "+pr));
@@ -9340,7 +9603,7 @@ function renderEvo(){
   const gb=evoGavBed(); if(EVO.gav&&!gb) EVO.gav="";
   root.classList.toggle("gv-on",!!gb); root.classList.toggle("gv-open",!!(gb&&EVO.gav));
   root.append(el("main",{},evoNav(beds),el("section",{class:"editor"},el("div",{class:"editor-inner",id:"evoEditor"},evoEditor())),
-    gb?evoGavRail(gb):null,gb&&EVO.gav?evoGavDrawer(gb):null));
+    gb?evoGavRail(gb):null,gb&&EVO.gav?evoGavDrawer(gb):null,gb&&!EVO.gav?alvBarra(gb):null));
 }
 /* pacientes internados na ordem dos leitos, cada extra logo abaixo do leito a que está junto (5A, 5B); extras soltos no fim */
 function evoOcupados(){ return ordemLeitos(SV.med.beds).filter(b=>b.nome); }
