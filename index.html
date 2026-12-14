@@ -8566,6 +8566,7 @@ function evoSnap(b){
 function evoIdSync(){
   if(!EVO.on) return;
   bolArquivar();
+  evoIdxAtualiza();
   const presentes=new Set();
   evoOcupados().forEach(b=>{
     const p=pacOf(b.id); if(!p.pid) return; presentes.add(p.pid);
@@ -8694,8 +8695,23 @@ async function evoIdxCarrega(){
       if(dt<lim){ for(let i=0;i<(x.n||1);i++){ try{ await FB.arqDel("int_"+x.pid+"_"+i); }catch(e){} } try{ await FB.arqDel("idx_"+x.pid); }catch(e){} continue; }   /* 1 ano: apaga */
       EVO.idx.push(x);
     }
-    if(view==="evo"){ if(EVO.mode==="arq") renderEvo(); else evoNavRefresh(); }
+    EVO.idxLido=Date.now();
+    const sig=JSON.stringify(EVO.idx.map(x=>[x.pid,x.alta,x.rel,x.ts]).sort()), mudou=sig!==EVO.idxSig; EVO.idxSig=sig;
+    const ed=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if(view==="evo"){ if(EVO.mode==="arq") renderEvo(); else if(mudou&&!EVO.mode&&!EVO.sel&&!EVO.arq&&!ed) renderEvo(); else evoNavRefresh(); }
   }catch(e){ console.warn("Índice do arquivo:",e); }
+}
+/* o índice do arquivo é lido no início; saídas que outro computador levou ao arquivo somem daqui (a folha "id" é apagada
+   do servidor) e não estavam no índice local. Relê o índice quando isso acontece e, de todo modo, a cada 10 minutos,
+   para que "Saídas recentes" e a busca fiquem em dia mesmo com o programa aberto por dias. */
+EVO.altasVistas=new Set(); EVO.idxLido=0;
+function evoIdxAtualiza(){
+  if(!evoArqOk()) return;
+  const agora=new Set(); Object.keys(EVO_DOCS).forEach(k=>{ const m=k.match(/^evo:([^:]+):id$/); if(m&&EVO_DOCS[k]&&EVO_DOCS[k].alta) agora.add(m[1]); });
+  const noIdx=new Set((EVO.idx||[]).map(x=>x.pid));
+  const sumiu=[...EVO.altasVistas].some(pid=>!agora.has(pid)&&!noIdx.has(pid));
+  EVO.altasVistas=agora;
+  if(sumiu||Date.now()-EVO.idxLido>10*60000) evoIdxCarrega();
 }
 async function evoIntCarrega(pid,soArquivo){
   const loc=soArquivo?null:evoIntLocal(pid); if(loc) return loc;
@@ -9192,7 +9208,8 @@ function evoAlertaNaoConf(){
 function evoSaidasPainel(){
   const lim=new Date(Date.now()-7*86400000).toISOString().slice(0,10);
   const L=evoAltasTodas().filter(x=>!evoMotivoTxt(x.alta)||(x.alta&&x.alta.data>=lim)); if(!L.length) return null;
-  L.sort((x,y)=>(evoSaidaConfirmada(x.alta)?1:0)-(evoSaidaConfirmada(y.alta)?1:0));
+  const alerta=x=>!evoSaidaConfirmada(x.alta)&&x.local?0:1;   /* saiu do leito sem “Limpar leito”: no topo; o resto, da mais nova à mais antiga */
+  L.sort((x,y)=>alerta(x)-alerta(y)||String((y.alta&&y.alta.data)||"").localeCompare(String((x.alta&&x.alta.data)||"")));
   const pend=L.filter(x=>!evoMotivoTxt(x.alta)&&x.nome!==EVO_SEM_ID).length, nconf=L.filter(x=>!evoSaidaConfirmada(x.alta)&&x.local).length;
   return el("div",{class:"card",style:"max-width:1000px;margin:0 auto 14px"},
     el("div",{style:"display:flex;gap:10px;align-items:baseline;margin-bottom:8px"},el("h3",{style:"margin:0;flex:1"},"Saídas recentes da UTI"),nconf?el("span",{class:"ev-st falta",style:"background:#d9534f;color:#fff"},"⚠ "+nconf+" não confirmada"+(nconf>1?"s":"")):null,pend?el("span",{class:"ev-st falta"},pend+" sem motivo"):null),
