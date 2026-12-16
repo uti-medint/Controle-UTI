@@ -1049,7 +1049,7 @@ const SITED={cvc:"sCVC",cdl:"sCDL",pa:"sPA",dreno:"sDreno"};
 const THRESH=10;                      /* citações para um texto novo entrar na lista de sugestões */
 const IMEDIATO={medico:true};         /* nomes de médicos entram na lista já na primeira vez */
 const ALERT_DIAS=15;
-const N_FIXOS = 17, N_EXTRAS = 4;
+const N_FIXOS = 17, N_EXTRAS = 8;
 
 /* Cadastro único por leito, compartilhado entre passômetro médico, enfermagem e POCUS:
    identificação, lista de problemas, dispositivos invasivos e situação do leito ficam em SHARED.pac[idDoLeito]. */
@@ -1516,7 +1516,7 @@ function afterChange(){
 
 /* ============ Navegação lateral ============ */
 /* Leito extra junto a um leito fixo: o extra do leito 5 transforma o 5 em 5A e o extra em 5B (no máximo um extra por leito).
-   O extra continua guardado como E1..E4; muda só o nome e a posição nas listas. */
+   O extra continua guardado como E1..E8; muda só o nome e a posição nas listas. */
 function bedsDe(b){ return (S&&S.beds&&S.beds.includes(b))?S.beds:((SV.med&&SV.med.beds)||[]); }
 function parDe(b,beds){
   beds=beds||bedsDe(b);
@@ -4153,9 +4153,9 @@ const X_CSS=`
 .xl{flex:1;border-bottom:1px solid #000;min-height:5mm;padding:0 1mm;line-height:1.25}
 .xex{height:91mm;overflow:hidden}
 .xs-part .xp{left:20mm;right:20mm;top:16mm;bottom:12mm;font-size:12pt}
-.xs-part .xph img{width:38mm}.xs-part .xph{margin-bottom:12mm}.xs-part .xpt{font-size:16pt;padding-bottom:9mm}
-.xs-part .xr{margin-bottom:6.5mm}.xs-part .xex{height:162mm}
-.xs-part .xe{line-height:7mm;font-size:11.5pt}
+.xs-part .xph img{width:28mm}.xs-part .xph{margin-bottom:8mm}.xs-part .xpt{font-size:16pt;padding-bottom:9mm}
+.xs-part .xr{margin-bottom:5mm}.xs-part .xex{height:160mm}
+.xs-part .xe{box-sizing:border-box;height:6.8mm;line-height:6.5mm;font-size:11.5pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xs-part .xft{bottom:22mm;padding-left:18mm;font-size:12pt}.xs-part .xsig{left:30mm;right:30mm;bottom:8mm;font-size:10pt}
 .xex b{display:block;margin-bottom:1.5mm}
 .xe{padding:0 1mm;line-height:6mm;border-bottom:.3px dotted #888;font-size:10pt}
