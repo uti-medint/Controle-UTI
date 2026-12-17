@@ -6620,6 +6620,56 @@ function evoFinFaixa(d,n){
       el("ul",{},(x.mud||[]).map(([c,a,b])=>el("li",{},el("b",{},c),": ",el("span",{class:"ev-fin-a"},a||"(vazio)")," → ",el("span",{class:"ev-fin-b"},b||"(vazio)"))))))));
   return out.childNodes.length?out:null;
 }
+/* ============ Cadastro travado junto com o adendo ============
+   Quando o adendo é finalizado (pelo botão ou ao abrir a primeira evolução), os dados de identificação que já foram
+   digitados ficam travados. Campo vazio ainda pode ser preenchido (ex.: nº de internação na 1ª evolução).
+   Peso, alergias e status de reanimação continuam livres: mudam durante a internação.
+   Para mudar um dado travado: “Editar cadastro (registrar correção)” — motivo, antes → depois, só na tela. */
+const EVO_CAD_CAMPOS=[["nome","Nome"],["nasc","Data de nascimento"],["sexo","Sexo"],["nint","Nº de internação"],["pront","Prontuário"],["plano","Convênio"],["altura","Altura"]];
+let EVO_CAD_ED="";   /* leito cujo cadastro este computador abriu para correção */
+function evoCadVals(id){ const p=pacOf(id), c=evoC(id), o={}; EVO_CAD_CAMPOS.forEach(([k])=>{ o[k]=String((k==="nome"||k==="plano"?p[k]:c[k])||""); }); return o; }
+function evoCadTravado(id){ const a=evoAdmDoc(id,false); return !!(a&&a.final&&!evoC(id).edit); }
+function evoCadCampoTravado(id,k){
+  if(!evoCadTravado(id)) return false;
+  const v=evoCadVals(id)[k]; if(!v.trim()) return false;
+  if(k==="nint"&&evoNintPend(evoC(id),pacOf(id).pid)) return false;   /* nº de internação ainda a conferir: continua liberado */
+  return true;
+}
+function evoCadEditar(id){
+  const m=prompt("Editar cadastro travado.\n\nQual o motivo da correção? (obrigatório — ex.: data de nascimento digitada errada)");
+  if(m==null) return; if(!m.trim()){ alert("Escreva o motivo da correção."); return; }
+  evoC(id).edit={em:Date.now(),por:EVO.eu||EVO.email,motivo:m.trim(),antes:evoCadVals(id)}; EVO_CAD_ED=id; save(); renderEvo();
+}
+function evoCadConcluir(id,silencioso){
+  const c=evoC(id), e=c.edit; EVO_CAD_ED=""; if(!e) return;
+  const A=e.antes||{}, D=evoCadVals(id), mud=EVO_CAD_CAMPOS.filter(([k])=>(A[k]||"")!==(D[k]||"")).map(([k,l])=>{ const f=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?fmtDate(v,true):k==="sexo"?(v==="F"?"Feminino":v==="M"?"Masculino":v||""):v||""; return [l,f(A[k]),f(D[k])]; });
+  if(mud.length) c.edicoes=(c.edicoes||[]).concat([{em:Date.now(),aberta:e.em,por:EVO.eu||e.por,motivo:e.motivo,mud}]);
+  delete c.edit; save();
+  if(!silencioso) toast(mud.length?"✓ Correção do cadastro registrada ("+mud.length+" alteraç"+(mud.length>1?"ões":"ão")+")":"Nenhuma alteração: nada a registrar");
+}
+function evoCadDesfazer(id){
+  const c=evoC(id), p=pacOf(id); if(!c.edit) return;
+  if(!confirm("Desfazer a correção e voltar aos dados de antes?")) return;
+  const A=c.edit.antes||{}; EVO_CAD_CAMPOS.forEach(([k])=>{ if(k==="nome"||k==="plano"){ if(k!=="nome"||A[k]) p[k]=A[k]||""; } else c[k]=A[k]||""; });
+  delete c.edit; EVO_CAD_ED=""; save(); toast("Correção desfeita"); renderEvo();
+}
+function evoCadFaixa(id){
+  const c=evoC(id), a=evoAdmDoc(id,false), out=el("div");
+  if(c.edit) out.append(el("div",{class:"ev-fin ev-fin-ed",role:"status"},
+    el("div",{style:"flex:1;min-width:240px"},el("b",{},"✎ Cadastro em correção")," · aberta por "+evoQuem(c.edit.por)+" às "+evoFinHora(c.edit.em),el("br"),"Motivo: ",el("i",{},c.edit.motivo)),
+    el("button",{class:"btn primary",type:"button",onclick:()=>{ evoCadConcluir(id); renderEvo(); }},"Concluir correção"),
+    el("button",{class:"btn",type:"button",onclick:()=>evoCadDesfazer(id)},"Desfazer")));
+  else if(a&&a.final) out.append(el("div",{class:"ev-fin",role:"status"},
+    el("div",{style:"flex:1;min-width:240px"},el("b",{},"🔒 Cadastro travado")," junto com o adendo de internação (finalizado em "+evoFinHora(a.final.em)+")",el("br"),
+      el("span",{class:"hint",style:"margin:0"},"Os dados de identificação já digitados ficam só para leitura. Campos vazios podem ser preenchidos. Peso, alergias e status de reanimação continuam livres.")),
+    el("button",{class:"btn",type:"button",onclick:()=>evoCadEditar(id)},"Editar cadastro (registrar correção)")));
+  const E=c.edicoes||[];
+  if(E.length) out.append(el("details",{class:"ev-fin-hist"},el("summary",{},`Correções do cadastro (${E.length}) — não saem na impressão`),
+    E.slice().reverse().map(x=>el("div",{class:"ev-fin-it"},
+      el("div",{},el("b",{},evoFinHora(x.em))," · "+evoQuem(x.por)+" · motivo: ",el("i",{},x.motivo)),
+      el("ul",{},(x.mud||[]).map(([cp,an,de])=>el("li",{},el("b",{},cp),": ",el("span",{class:"ev-fin-a"},an||"(vazio)")," → ",el("span",{class:"ev-fin-b"},de||"(vazio)"))))))));
+  return out.childNodes.length?out:null;
+}
 /* ---- tela do adendo ---- */
 function evoAdmFaltam(id,d){
   const f=evoPendLista(), A=f.add;
@@ -9982,6 +10032,7 @@ function evoEditor(){
   };
   evoHeadRefresh();
   const tab=["adm","dia","iq","tl","rel"].includes(EVO.tab)?EVO.tab:"cad";
+  if(EVO_CAD_ED&&(EVO_CAD_ED!==id||tab!=="cad")) evoCadConcluir(EVO_CAD_ED,true);   /* saiu do cadastro em correção: registra sozinho */
   wrap.append(head,
     el("div",{class:"ev-tabs"},
       el("button",{class:tab==="cad"?"on":"",type:"button",onclick:()=>{ EVO.tab="cad"; evoTopo(); renderEvo(); }},"Cadastro"),
@@ -10005,6 +10056,9 @@ function evoEditor(){
   if(EVO.volta&&EVO.volta.sel===id){ const v=EVO.volta;
     wrap.append(el("div",{class:"card ev-volta"},el("span",{style:"flex:1"},"Você veio da barra de pendências "+(v.nome==="adendo"?"do adendo":"da evolução")+"."),
       el("button",{class:"btn primary",type:"button",onclick:()=>{ EVO.volta=null; EVO.tab=v.tab; renderEvo(); setTimeout(()=>{ const s=$("#evoApp section.editor"); if(s) s.scrollTop=v.top; },60); }},"↩ Voltar "+(v.nome==="adendo"?"ao adendo":"à evolução")))); }
+  evoAdmAutoFin(id);
+  { const fx=evoCadFaixa(id); if(fx) wrap.append(fx); }
+  const tv=(k,node)=>{ if(!evoCadCampoTravado(id,k)) return node; const f=evoFinCorpo(true); f.title="Travado: use “Editar cadastro (registrar correção)”"; f.append(node); return f; };
   /* identificação (nome, admissão e convênio vêm do passômetro) */
   const idadeOut=el("div",{class:"ev-calc"}), idadeAviso=el("div",{class:"ev-warn"});
   const atualizaIdade=()=>{
@@ -10036,19 +10090,19 @@ function evoEditor(){
   const dias=evoDiasUTI(b.admissao);
   wrap.append(el("div",{class:"card"},el("h3",{},"Identificação"),
     el("div",{class:"ev-g"},
-      el("div",{class:"s2"},lab("Nome",true),nomeIn),
-      el("div",{},lab("Data de nascimento",true),nasc,idadeAviso),
+      el("div",{class:"s2"},lab("Nome",true),tv("nome",nomeIn)),
+      el("div",{},lab("Data de nascimento",true),tv("nasc",nasc),idadeAviso),
       el("div",{},lab("Idade"),idadeOut),
-      el("div",{},lab("Sexo",true),tog("sexo",[["F","Feminino"],["M","Masculino"]])),
-      el("div",{},lab("Nº de internação",true),evoNintCampo(()=>c.nint,(v,conf)=>{ evoSet(id,"nintConf",conf?v:""); evoSet(id,"nint",v); evoNavRefresh(); },()=>p.pid,()=>c.pront,()=>c.nintConf),
+      el("div",{},lab("Sexo",true),tv("sexo",tog("sexo",[["F","Feminino"],["M","Masculino"]]))),
+      el("div",{},lab("Nº de internação",true),tv("nint",evoNintCampo(()=>c.nint,(v,conf)=>{ evoSet(id,"nintConf",conf?v:""); evoSet(id,"nint",v); evoNavRefresh(); },()=>p.pid,()=>c.pront,()=>c.nintConf)),
         el("small",{class:"hint",style:"display:block;margin:2px 0 0"},"5 dígitos · obrigatório na 1ª evolução")),
-      el("div",{},lab("Prontuário (opcional)"),inp("pront",{inputmode:"numeric",autocomplete:"off",placeholder:"nº do prontuário"})),
-      el("div",{},lab("Convênio"),evoPlanoCampo(id)),
+      el("div",{},lab("Prontuário (opcional)"),tv("pront",inp("pront",{inputmode:"numeric",autocomplete:"off",placeholder:"nº do prontuário"}))),
+      el("div",{},lab("Convênio"),tv("plano",evoPlanoCampo(id))),
       el("div",{},lab("Admissão na UTI"),el("div",{class:"ev-ro"},b.admissao?fmtDate(b.admissao,true):"—",dias!=null?el("small",{}," · "+dias+(dias===1?" dia":" dias")+" internado"+(dias===1?"":"s")+" na UTI"):null)))));
   wrap.append(el("div",{class:"card"},el("h3",{},"Medidas"),
     el("div",{class:"ev-g"},
       el("div",{},lab("Peso (kg)",true),inp("peso",{inputmode:"decimal",placeholder:"ex.: 62"},atualizaIMC)),
-      el("div",{},lab("Altura (m)",true),inp("altura",{inputmode:"decimal",placeholder:"ex.: 1,60"},atualizaIMC)),
+      el("div",{},lab("Altura (m)",true),tv("altura",inp("altura",{inputmode:"decimal",placeholder:"ex.: 1,60"},atualizaIMC))),
       el("div",{},lab("IMC"),imcOut),
       el("div",{},el("p",{class:"hint",style:"margin:22px 0 0"},"O peso é usado no cálculo das doses (mcg/kg/min). Pode ser atualizado a qualquer momento.")))));
   /* alergias e status de reanimação */
