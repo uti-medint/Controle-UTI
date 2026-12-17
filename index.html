@@ -6538,6 +6538,13 @@ function evoPlanoCampo(id){
    O registro das correções aparece só na tela; não sai na impressão. */
 const EVO_FIN_FORA=["upd","impresso","impressoPor","final","edit","edicoes","versoes","cadSnap","retro","retroPor"];
 let EVO_FIN_ED="";   /* folha que este computador abriu para correção (concluída sozinha ao abrir outra folha) */
+/* o adendo de internação é finalizado sozinho quando a primeira evolução diária é aberta
+   (também vale para os pacientes que já têm evolução: o adendo trava ao ser aberto) */
+function evoAdmAutoFin(id){
+  const a=evoAdmDoc(id,false); if(!a||a.final||a.edit) return false;
+  if(!evoDiaLista(id).some(n=>EVO_DOCS[n])) return false;
+  a.final={em:Date.now(),por:EVO.eu||EVO.email,auto:true}; evoDocSave(a); return true;
+}
 function evoFinTravada(d){ return !!(d&&d.final&&!d.edit); }
 function evoFinCopia(d){ const o={}; Object.keys(d).forEach(k=>{ if(!EVO_FIN_FORA.includes(k)) o[k]=d[k]; }); return JSON.parse(JSON.stringify(o)); }
 const EVO_FIN_ROT={dataHora:"Data e hora",procedencia:"Procedência",procedOutro:"Procedência (outra)",queixa:"Queixa principal",hda:"História da doença atual",
@@ -6603,7 +6610,7 @@ function evoFinFaixa(d,n){
     el("button",{class:"btn primary",type:"button",onclick:()=>{ evoFinConcluir(d); renderEvo(); }},"Concluir correção"),
     el("button",{class:"btn",type:"button",onclick:()=>evoFinDesfazer(d)},"Desfazer")));
   else if(d.final) out.append(el("div",{class:"ev-fin",role:"status"},
-    el("div",{style:"flex:1;min-width:240px"},el("b",{},"🔒 Folha finalizada")," em "+evoFinHora(d.final.em)+" por "+evoQuem(d.final.por),el("br"),
+    el("div",{style:"flex:1;min-width:240px"},el("b",{},"🔒 Folha finalizada"),d.final.auto?" automaticamente em "+evoFinHora(d.final.em)+", ao ser aberta a primeira evolução diária":" em "+evoFinHora(d.final.em)+" por "+evoQuem(d.final.por),el("br"),
       el("span",{class:"hint",style:"margin:0"},"Só para leitura. Consulta e impressão continuam disponíveis na barra do fim da folha.")),
     el("button",{class:"btn",type:"button",onclick:()=>evoFinEditar(d,n)},"Editar (registrar correção)")));
   const E=d.edicoes||[];
@@ -6647,6 +6654,7 @@ function evoAdmEditor(id){
     return wrap;
   }
   const nAdm=evoAdmPart(id); evoFinTroca(nAdm);
+  evoAdmAutoFin(id);
   const finT=evoFinTravada(d), corpo=finT?evoFinCorpo(true):wrap;
   { const fx=evoFinFaixa(d,nAdm); if(fx) wrap.append(fx); }
   const onCh=()=>{ evoDocSave(d); evoAdmResumo(id,d); }, onRe=()=>{ evoDocSave(d); renderEvo(); };
@@ -7196,6 +7204,7 @@ function evoDiaCriar(id,t){
     dataHora:dentro?agora:t.data+(t.tipo==="D"?"T08:00":"T20:00"),copiadoDe:prev?evoDiaRotulo(L[L.length-1]):adm?"adendo de internação":"",
     sv:{},interc:"",ex,rev,imp:{st:"",txt:""},conduta:{fixos:{presc:false,exames:false,vig:false},protos:[],livre:""},diarista:""};
   nptCondutaPendente(id,n,EVO_DOCS[n]);   /* NPT gerada neste turno antes de a evolução existir */
+  evoAdmAutoFin(id);
   save(); return n;
 }
 function evoDiaFaltam(id,d){
