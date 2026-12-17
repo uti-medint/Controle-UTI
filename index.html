@@ -2,6 +2,94 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<script>
+/* ============ Relógio certo em qualquer computador ============
+   Alguns computadores da UTI estavam com o relógio ou o fuso horário errado (ex.: fuso de Cuiabá/Manaus, UTC−4),
+   e o sistema mostrava e gravava a hora com até 1 hora de atraso. Daqui em diante:
+   1) a hora vem do servidor (cabeçalho "Date" da resposta do site), não do relógio do computador;
+   2) as datas e horas são sempre as de Brasília (America/Sao_Paulo), qualquer que seja o fuso do computador.
+   Em computador já certo (fuso de Brasília e hora correta) nada muda. */
+(function(){
+  "use strict";
+  var ND=Date, P=ND.prototype, TZ="America/Sao_Paulo", SK=0;
+  var nGetTime=P.getTime, nSetTime=P.setTime, nNow=ND.now, nParse=ND.parse, nUTC=ND.UTC;
+  var nLS=P.toLocaleString, nLDS=P.toLocaleDateString, nLTS=P.toLocaleTimeString;
+  var U={}; ["FullYear","Month","Date","Day","Hours","Minutes","Seconds","Milliseconds"].forEach(function(k){ U["g"+k]=P["getUTC"+k]; U["s"+k]=P["setUTC"+k]; });
+  /* deslocamento de Brasília (ms, negativo: UTC−3) no instante t; guardado por hora para não recalcular */
+  var fmt=null, cache={};
+  try{ fmt=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric"}); }catch(e){}
+  function off(t){
+    if(!fmt||!isFinite(t)) return -10800000;
+    var h=Math.floor(t/3600000); if(cache[h]!=null) return cache[h];
+    var v=-10800000;
+    try{ var o={}; fmt.formatToParts(new ND(h*3600000)).forEach(function(x){ o[x.type]=+x.value; });
+      v=nUTC(o.year,o.month-1,o.day,o.hour%24,o.minute,o.second)-h*3600000; }catch(e){}
+    return (cache[h]=v);
+  }
+  /* componentes de Brasília → instante (resolve o deslocamento duas vezes por causa de eventual horário de verão) */
+  function loc2t(y,mo,d,h,mi,s,ms){
+    var x=new ND(0); U.sFullYear.call(x,y,mo,d); U.sHours.call(x,h,mi,s,ms); var w=nGetTime.call(x);
+    if(!isFinite(w)) return NaN; var t=w-off(w); return w-off(t);
+  }
+  function shifted(d){ var t=nGetTime.call(d); return isFinite(t)?new ND(t+off(t)):null; }
+  function agora(){ return nNow()+SK; }
+  var LOCAL=/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?$/;
+  function parse(s){
+    var m=typeof s==="string"&&s.trim().match(LOCAL);
+    if(m) return loc2t(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0),+((m[7]||"0")+"00").slice(0,3));
+    return nParse(s);
+  }
+  function BRDate(a,b,c,d,e,f,g){
+    var n=arguments.length;
+    if(!(this instanceof BRDate)) return new ND(agora()).toString();
+    var t;
+    if(n===0) t=agora();
+    else if(n===1) t=typeof a==="string"?parse(a):(a instanceof ND?nGetTime.call(a):+a);
+    else { var y=+a; if(y>=0&&y<=99) y+=1900; t=loc2t(y,+b,n>2?+c:1,n>3?+d:0,n>4?+e:0,n>5?+f:0,n>6?+g:0); }
+    return new ND(t);
+  }
+  BRDate.prototype=P;
+  BRDate.now=agora; BRDate.parse=parse; BRDate.UTC=nUTC;
+  /* leitura e escrita de componentes "locais" = Brasília */
+  ["FullYear","Month","Date","Day","Hours","Minutes","Seconds","Milliseconds"].forEach(function(k){
+    P["get"+k]=function(){ var x=shifted(this); return x?U["g"+k].call(x):NaN; };
+    if(k==="Day") return;
+    P["set"+k]=function(){
+      var t=nGetTime.call(this); if(!isFinite(t)&&k!=="FullYear") return NaN;
+      var x=new ND(isFinite(t)?t+off(t):0); U["s"+k].apply(x,arguments);
+      var r=loc2t(U.gFullYear.call(x),U.gMonth.call(x),U.gDate.call(x),U.gHours.call(x),U.gMinutes.call(x),U.gSeconds.call(x),U.gMilliseconds.call(x));
+      return nSetTime.call(this,r);
+    };
+  });
+  P.getYear=function(){ return this.getFullYear()-1900; };
+  P.getTimezoneOffset=function(){ var t=nGetTime.call(this); return isFinite(t)?-off(t)/60000:NaN; };
+  var DS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], z=function(v,n){ return String(v).padStart(n||2,"0"); };
+  P.toDateString=function(){ var x=shifted(this); if(!x) return "Invalid Date"; return DS[U.gDay.call(x)]+" "+MS[U.gMonth.call(x)]+" "+z(U.gDate.call(x))+" "+z(U.gFullYear.call(x),4); };
+  P.toTimeString=function(){ var x=shifted(this); if(!x) return "Invalid Date"; var o=-off(nGetTime.call(this))/60000;
+    return z(U.gHours.call(x))+":"+z(U.gMinutes.call(x))+":"+z(U.gSeconds.call(x))+" GMT"+(o>0?"-":"+")+z(Math.floor(Math.abs(o)/60))+z(Math.abs(o)%60)+" (Horário de Brasília)"; };
+  P.toString=function(){ var x=shifted(this); return x?this.toDateString()+" "+this.toTimeString():"Invalid Date"; };
+  var comTZ=function(o){ o=Object.assign({},o||{}); if(!o.timeZone) o.timeZone=TZ; return o; };
+  P.toLocaleString=function(l,o){ return nLS.call(this,l,comTZ(o)); };
+  P.toLocaleDateString=function(l,o){ return nLDS.call(this,l,comTZ(o)); };
+  P.toLocaleTimeString=function(l,o){ return nLTS.call(this,l,comTZ(o)); };
+  try{ Object.defineProperty(P,"constructor",{value:BRDate,writable:true,configurable:true}); }catch(e){}
+  window.Date=BRDate;
+  window.__relogio={diferenca:function(){ return SK; }};
+  /* hora do servidor: cabeçalho Date de uma resposta do próprio site (HEAD não passa pelo cache do service worker) */
+  function acerta(){
+    if(!window.fetch||location.protocol==="file:") return;
+    var t0=nNow();
+    fetch("manifest.json?relogio="+t0,{method:"HEAD",cache:"no-store"}).then(function(r){
+      var t1=nNow(), h=r.headers.get("date"); if(!h) return;
+      var srv=nParse(h); if(!isFinite(srv)) return;
+      var sk=srv+500-(t0+t1)/2;   /* o cabeçalho tem precisão de 1 s */
+      SK=Math.abs(sk)>45000?Math.round(sk):0;   /* só corrige diferenças reais (mais de 45 s) */
+      if(SK) console.warn("Relógio deste computador está "+Math.round(Math.abs(SK)/60000)+" min "+(SK>0?"atrasado":"adiantado")+": usando a hora do servidor.");
+    }).catch(function(){});
+  }
+  acerta(); setInterval(acerta,30*60000);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f6b5e">
 <meta name="mobile-web-app-capable" content="yes">
@@ -632,6 +720,23 @@ html.noite #loginOv .btn:not(.primary){background:transparent;border-color:#2e45
 .ev-tag.o{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
 .ev-antiga{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff4d6;border:2px solid #e0a800;color:#5c4400;border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.35}
 .ev-lock{border:0;margin:0;padding:0;min-width:0;opacity:.72;pointer-events:none}
+.ev-lock.ev-fin-lock{opacity:1;pointer-events:auto}.ev-fin-lock textarea,.ev-fin-lock input,.ev-fin-lock select{background:#f7f9f9;color:inherit}
+.ev-fin-lock button{pointer-events:none}
+.usr-topo{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--bg,#f4f7f6);padding:8px 0 10px;margin-bottom:6px}
+.usr-grp{border:1px solid #dde4e3;border-radius:12px;background:#fff;margin-bottom:10px;overflow:hidden}
+.usr-grp>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:#f3f7f6;font-size:15px}
+.usr-row{border-top:1px solid #edf1f0}.usr-row.on{background:#fbfdfc}
+.usr-cab{all:unset;box-sizing:border-box;width:100%;display:flex;gap:10px;align-items:center;padding:9px 14px;cursor:pointer}
+.usr-cab:hover{background:#f1f6f5}.usr-cab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.usr-nome{font-weight:600;flex:0 1 auto;min-width:200px}.usr-info{flex:1;display:flex;gap:6px;flex-wrap:wrap}
+.usr-selo{font-size:12px;padding:2px 8px;border-radius:999px;background:#eef3f2;color:#3d5753}.usr-selo.warn{background:#fdecea;color:#9b2c2c}
+.usr-seta{color:#7a8c89;transition:transform .15s}.usr-row.on .usr-seta{transform:rotate(180deg)}
+.usr-body:empty{display:none}.usr-body{padding:4px 14px 14px}
+.ev-fin{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#e8f3ef;border:1px solid #9fcdbd;color:#134e40;border-radius:12px;padding:10px 14px;margin-bottom:10px}
+.ev-fin-ed{background:#fff4e0;border-color:#f0c27a;color:#6b4300}
+.ev-fin-hist{border:1px solid #dde4e3;border-radius:12px;padding:8px 14px;margin-bottom:10px;background:#fbfcfc}.ev-fin-hist summary{cursor:pointer;font-weight:600}
+.ev-fin-it{border-top:1px solid #e7eceb;padding:8px 0;font-size:13px}.ev-fin-it:first-of-type{border-top:0}.ev-fin-it ul{margin:4px 0 0;padding-left:18px}
+.ev-fin-a{text-decoration:line-through;color:#9b2c2c;white-space:pre-wrap}.ev-fin-b{color:#1f6b3a;white-space:pre-wrap}
 .ev-sign{background:#f6f9f8;border:1px solid #e1e8e6;border-radius:8px;padding:10px 12px;font-size:14px}
 .ev-empty{color:var(--muted);padding:30px 0;text-align:center}
 #evoApp main{position:relative}
@@ -6426,6 +6531,88 @@ async function pacReservaLeito(id,campos){
 function evoPlanoCampo(id){
   return picker({key:"plano",single:true,placeholder:"Escolher ou digitar o convênio",get:()=>pacOf(id).plano||"",set:v=>{ pacOf(id).plano=v||""; save(); }});
 }
+/* ============ Finalizar adendo e evolução; correções registradas ============
+   “Finalizar” fecha a folha: ela continua aberta para consulta e para novas impressões (inclusive a da enfermagem),
+   mas os campos ficam só para leitura. Para mudar algo, “Editar (registrar correção)”: pede o motivo, guarda o texto
+   de antes e, ao concluir, registra quem corrigiu, quando, o motivo e o que mudou (antes → depois).
+   O registro das correções aparece só na tela; não sai na impressão. */
+const EVO_FIN_FORA=["upd","impresso","impressoPor","final","edit","edicoes","versoes","cadSnap","retro","retroPor"];
+let EVO_FIN_ED="";   /* folha que este computador abriu para correção (concluída sozinha ao abrir outra folha) */
+function evoFinTravada(d){ return !!(d&&d.final&&!d.edit); }
+function evoFinCopia(d){ const o={}; Object.keys(d).forEach(k=>{ if(!EVO_FIN_FORA.includes(k)) o[k]=d[k]; }); return JSON.parse(JSON.stringify(o)); }
+const EVO_FIN_ROT={dataHora:"Data e hora",procedencia:"Procedência",procedOutro:"Procedência (outra)",queixa:"Queixa principal",hda:"História da doença atual",
+  cir:"Cirurgia",hpp:"História patológica pregressa",hppOutros:"HPP · outros",meds:"Medicações de uso contínuo",social:"Hábitos",familiares:"Antecedentes familiares",
+  sv:"Sinais vitais",ex:"Exame físico e suporte",escores:"Escores",cid:"CID-10",conduta:"Conduta",diarista:"Diarista",assina:"Assinatura",rev:"Itens a confirmar"};
+function evoFinPlano(o,pre,out){
+  if(o==null||typeof o!=="object"){ const v=o==null||o===false?"":o===true?"sim":String(o); if(v!=="") out[pre]=v; return out; }
+  if(Array.isArray(o)&&o.every(x=>x==null||typeof x!=="object")){ const v=o.filter(x=>x!=null&&x!=="").join(", "); if(v) out[pre]=v; return out; }
+  Object.keys(o).forEach(k=>evoFinPlano(o[k],pre?pre+"."+k:k,out)); return out;
+}
+function evoFinRotulo(path){
+  const p=path.split("."), r=EVO_FIN_ROT[p[0]]||p[0];
+  const sub={livre:"texto livre",atbs:"antibióticos",fixos:"itens marcados",protos:"protocolos",texto:"texto",nome:"nome",foco:"foco",ini:"início",acao:"manter/suspender",
+    dieta:"dieta",lamg:"profilaxia LAMG",tev:"profilaxia TEV",lamgMot:"LAMG (obs.)",tevMot:"TEV (obs.)",data:"data",sim:"sim/não",cod:"código",desc:"descrição"};
+  return p.length>1?r+" › "+p.slice(1).map(x=>/^\d+$/.test(x)?"item "+(+x+1):sub[x]||x).join(" › "):r;
+}
+function evoFinDiff(antes,depois){
+  const A=evoFinPlano(antes,"",{}), D=evoFinPlano(depois,"",{}), out=[];
+  new Set(Object.keys(A).concat(Object.keys(D))).forEach(k=>{ if((A[k]||"")!==(D[k]||"")) out.push([evoFinRotulo(k),A[k]||"",D[k]||""]); });
+  return out.sort((x,y)=>x[0].localeCompare(y[0],"pt-BR"));
+}
+function evoFinalizar(d,f,nome){
+  if(f&&f.length){ alert("Ainda há campos obrigatórios. Veja a barra no fim da folha."); return; }
+  if(!confirm(`Finalizar ${nome}?\n\nOs campos ficam só para leitura (consulta e impressão continuam disponíveis). Para corrigir depois, use “Editar (registrar correção)”: o motivo e as mudanças ficam registrados.`)) return;
+  d.final={em:Date.now(),por:EVO.eu||EVO.email}; evoDocSave(d); toast("✓ Folha finalizada"); renderEvo();
+}
+function evoFinEditar(d,n){
+  const m=prompt("Editar folha finalizada.\n\nQual o motivo da correção? (obrigatório — ex.: dose digitada errada)");
+  if(m==null) return; if(!m.trim()){ alert("Escreva o motivo da correção."); return; }
+  d.edit={em:Date.now(),por:EVO.eu||EVO.email,motivo:m.trim(),antes:evoFinCopia(d)}; EVO_FIN_ED=n||""; evoDocSave(d); renderEvo();
+}
+/* conclui a correção: registra o que mudou e fecha a folha de novo */
+function evoFinConcluir(d,silencioso){
+  if(!d||!d.edit) return;
+  const e=d.edit, mud=evoFinDiff(e.antes||{},evoFinCopia(d));
+  if(mud.length) d.edicoes=(d.edicoes||[]).concat([{em:Date.now(),aberta:e.em,por:EVO.eu||e.por,motivo:e.motivo,mud:mud.map(([c,a,b])=>[c,a.slice(0,600),b.slice(0,600)])}]);
+  delete d.edit; EVO_FIN_ED=""; evoDocSave(d);
+  if(!silencioso){ toast(mud.length?"✓ Correção registrada ("+mud.length+" alteraç"+(mud.length>1?"ões":"ão")+")":"Nenhuma alteração: nada a registrar");
+    if(mud.length&&d.impresso) setTimeout(()=>alert("Esta folha já tinha sido impressa. A folha impressa ficou diferente do sistema: reimprima."),300); }
+}
+function evoFinDesfazer(d){
+  if(!d||!d.edit) return;
+  if(!confirm("Desfazer a correção e voltar ao texto de antes?")) return;
+  const a=d.edit.antes||{}; Object.keys(d).forEach(k=>{ if(!EVO_FIN_FORA.includes(k)) delete d[k]; }); Object.assign(d,JSON.parse(JSON.stringify(a)));
+  delete d.edit; EVO_FIN_ED=""; evoDocSave(d); toast("Correção desfeita"); renderEvo();
+}
+/* ao abrir outra folha, a correção deixada aberta neste computador é concluída e registrada */
+function evoFinTroca(n){
+  if(EVO_FIN_ED&&EVO_FIN_ED!==n){ const o=EVO_DOCS[EVO_FIN_ED]; if(o&&o.edit) evoFinConcluir(o,true); EVO_FIN_ED=""; }
+}
+/* corpo da folha só para leitura: campos desativados e cliques bloqueados (rolagem e seleção de texto continuam) */
+function evoFinCorpo(fin){
+  const f=el("fieldset",{class:"ev-lock"+(fin?" ev-fin-lock":""),disabled:"","aria-disabled":"true"});
+  if(fin) f.addEventListener("click",e=>{ if(!e.target.closest("summary")){ e.preventDefault(); e.stopPropagation(); } },true);
+  return f;
+}
+function evoFinHora(t){ return new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); }
+/* faixa no topo da folha: finalizada / em correção + histórico de correções (só na tela) */
+function evoFinFaixa(d,n){
+  const out=el("div");
+  if(d.edit) out.append(el("div",{class:"ev-fin ev-fin-ed",role:"status"},
+    el("div",{style:"flex:1;min-width:240px"},el("b",{},"✎ Em correção")," · aberta por "+evoQuem(d.edit.por)+" às "+evoFinHora(d.edit.em),el("br"),"Motivo: ",el("i",{},d.edit.motivo)),
+    el("button",{class:"btn primary",type:"button",onclick:()=>{ evoFinConcluir(d); renderEvo(); }},"Concluir correção"),
+    el("button",{class:"btn",type:"button",onclick:()=>evoFinDesfazer(d)},"Desfazer")));
+  else if(d.final) out.append(el("div",{class:"ev-fin",role:"status"},
+    el("div",{style:"flex:1;min-width:240px"},el("b",{},"🔒 Folha finalizada")," em "+evoFinHora(d.final.em)+" por "+evoQuem(d.final.por),el("br"),
+      el("span",{class:"hint",style:"margin:0"},"Só para leitura. Consulta e impressão continuam disponíveis na barra do fim da folha.")),
+    el("button",{class:"btn",type:"button",onclick:()=>evoFinEditar(d,n)},"Editar (registrar correção)")));
+  const E=d.edicoes||[];
+  if(E.length) out.append(el("details",{class:"ev-fin-hist"},el("summary",{},`Correções registradas (${E.length}) — não saem na impressão`),
+    E.slice().reverse().map(x=>el("div",{class:"ev-fin-it"},
+      el("div",{},el("b",{},evoFinHora(x.em))," · "+evoQuem(x.por)+" · motivo: ",el("i",{},x.motivo)),
+      el("ul",{},(x.mud||[]).map(([c,a,b])=>el("li",{},el("b",{},c),": ",el("span",{class:"ev-fin-a"},a||"(vazio)")," → ",el("span",{class:"ev-fin-b"},b||"(vazio)"))))))));
+  return out.childNodes.length?out:null;
+}
 /* ---- tela do adendo ---- */
 function evoAdmFaltam(id,d){
   const f=evoPendLista(), A=f.add;
@@ -6459,6 +6646,9 @@ function evoAdmEditor(id){
       el("button",{class:"btn primary",type:"button",onclick:()=>{ evoAdmDoc(id,true); renderEvo(); }},"Iniciar o adendo de internação")));
     return wrap;
   }
+  const nAdm=evoAdmPart(id); evoFinTroca(nAdm);
+  const finT=evoFinTravada(d), corpo=finT?evoFinCorpo(true):wrap;
+  { const fx=evoFinFaixa(d,nAdm); if(fx) wrap.append(fx); }
   const onCh=()=>{ evoDocSave(d); evoAdmResumo(id,d); }, onRe=()=>{ evoDocSave(d); renderEvo(); };
   const lab=(t,req)=>el("label",{class:"lbl"+(req?" ev-req":"")},t);
   const txt=(o,k,ph,attrs)=>{ const i=el("input",Object.assign({class:"txt",value:o[k]||"",placeholder:ph||""},attrs||{})); i.addEventListener("input",()=>{ o[k]=i.value; onCh(); }); return i; };
@@ -6470,7 +6660,7 @@ function evoAdmEditor(id){
   const dhSet=(dia,hora,fin)=>{ const cur=d.dataHora||""; const nd=(dia!=null?dia:cur.slice(0,10)), nh=(hora!=null?hora:cur.slice(11,16)||"00:00"); if(!nd) return; d.dataHora=nd+"T"+nh; if(!p.admissao) p.admissao=nd; if(fin) onRe(); else evoDocSave(d); };
   const dh=el("div",{style:"display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:6px"},evoDataInput((d.dataHora||"").slice(0,10),(v,fin)=>{ if(v) dhSet(v,null,fin); },{max:todayISO()}),evoHoraInput((d.dataHora||"").slice(11,16),(h,fin)=>dhSet(null,h,fin)));
   const pr=el("select",{class:"txt"},el("option",{value:""},"Escolha…"),EVO_PROCED.map(x=>{ const o=el("option",{value:x},x); if(d.procedencia===x) o.selected=true; return o; })); pr.onchange=()=>{ d.procedencia=pr.value; onRe(); };
-  wrap.append(card("Admissão",
+  corpo.append(card("Admissão",
     g4(el("div",{},lab("Data e hora do adendo",true),dh),el("div",{},lab("Procedência",true),pr),
       d.procedencia==="Outro"?el("div",{class:"s2"},lab("Qual?",true),txt(d,"procedOutro","Ex.: hemodinâmica")):el("div",{class:"s2"},lab("Admissão na UTI (passômetro)"),el("div",{class:"ev-ro"},b.admissao?fmtDate(b.admissao,true):"—"))),
     el("div",{class:"ev-g",style:"margin-top:10px"},el("div",{class:"s2"},lab("Convênio"),evoPlanoCampo(id))),
@@ -6478,13 +6668,14 @@ function evoAdmEditor(id){
     el("div",{style:"margin-top:10px"},lab("História da doença atual",true),area(d,"hda","Descreva a história…",130))));
   /* cirurgia */
   const cir=d.cir;
-  wrap.append(card("Cirurgia realizada",seg(cir,"sim",[["nao","Não"],["sim","Sim"]]),
+  corpo.append(card("Cirurgia realizada nos últimos 30 dias",seg(cir,"sim",[["nao","Não"],["sim","Sim"]]),
     cir.sim==="sim"?el("div",{class:"ev-g",style:"margin-top:10px"},el("div",{class:"s2"},lab("Cirurgia",true),txt(cir,"nome","Ex.: Laparotomia exploradora")),
       el("div",{},lab("Data",true),evoDataInput(cir.data||"",(v,fin)=>{ cir.data=v; if(fin) onRe(); else evoDocSave(d); },{max:todayISO()})),
       el("div",{},lab("Cirurgião (opcional)"),txt(cir,"cirurgiao",""))):null,
+    cir.sim==="sim"&&cir.data&&daysSince(cir.data,((d.dataHora||"").slice(0,10)||todayISO()))>31?el("p",{class:"ev-warn",style:"margin:8px 0 0"},"Esta cirurgia foi há mais de 30 dias da admissão. Aqui entram só cirurgias recentes; cirurgias antigas vão em “História patológica pregressa → Outros”."):null,
     cir.sim==="sim"&&cir.nome&&cir.data?el("p",{class:"hint",style:"margin:8px 0 0"},"Na folha: ",el("b",{},evoPOTxt(cir))," — a contagem atualiza sozinha."):null));
   /* antecedentes */
-  wrap.append(card("História patológica pregressa",
+  corpo.append(card("História patológica pregressa",
     el("div",{class:"ev-togs"},EVO_HPP.map(([k,l])=>el("button",{type:"button",class:"tog"+(d.hpp[k]?" on":""),"aria-pressed":String(!!d.hpp[k]),onclick:()=>{ d.hpp[k]=!d.hpp[k]; onRe(); }},l))),
     el("div",{class:"ev-g",style:"margin-top:10px"},el("div",{class:"s2"},lab("Outros"),txt(d,"hppOutros","Ex.: diverticulose"))),
     el("div",{style:"margin-top:10px"},lab("Medicações de uso contínuo"),area(d,"meds","Ex.: Losartana 50 mg 12/12h; Metformina 850 mg 12/12h",60)),
@@ -6494,32 +6685,33 @@ function evoAdmEditor(id){
       el("div",{},lab("Drogas ilícitas"),seg(d.social,"drogas",[["nao","Não"],["sim","Sim"]])),
       el("div",{},lab("Detalhe (ex.: 40 maços-ano)"),txt(d.social,"tabTxt",""))),
     el("div",{style:"margin-top:10px"},lab("Antecedentes familiares"),txt(d,"familiares","Ex.: nega"))));
-  wrap.append(evoAlerReanimCard(id,d,onCh,onRe));
+  corpo.append(evoAlerReanimCard(id,d,onCh,onRe));
   /* sinais vitais */
   const sv=d.sv;
-  wrap.append(card("Sinais vitais na admissão",el("div",{style:"display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px"},
+  corpo.append(card("Sinais vitais na admissão",el("div",{style:"display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px"},
     el("div",{},lab("Tax (°C)"),txt(sv,"tax","",{inputmode:"decimal"})),el("div",{},lab("FC",true),txt(sv,"fc","",{inputmode:"numeric"})),el("div",{},lab("FR",true),txt(sv,"fr","",{inputmode:"numeric"})),
     el("div",{},lab("PA",true),txt(sv,"pa","120 × 80")),el("div",{},lab("SatO2 (%)",true),txt(sv,"sat","",{inputmode:"numeric"})),el("div",{},lab("HGT"),txt(sv,"hgt","",{inputmode:"numeric"})))));
   /* exame físico */
-  wrap.append(evoExForm(d.ex,{onCh,onRe,fem,kg,titulo:"Exame físico e suporte na admissão"}));
+  corpo.append(evoExForm(d.ex,{onCh,onRe,fem,kg,titulo:"Exame físico e suporte na admissão"}));
   /* dispositivos, imagem e laboratório (mesmo registro do passômetro médico) */
-  wrap.append(evoAdmExames(id,b,onRe));
+  corpo.append(evoAdmExames(id,b,onRe));
   /* escores */
-  wrap.append(card("Escores",el("p",{class:"hint"},"Opcionais: só saem na folha se preenchidos."),
+  corpo.append(card("Escores",el("p",{class:"hint"},"Opcionais: só saem na folha se preenchidos."),
     el("div",{style:"display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px"},el("div",{},lab("SAPS 3"),txt(d.escores,"saps3","",{inputmode:"numeric"})),el("div",{},lab("SOFA"),txt(d.escores,"sofa","",{inputmode:"numeric"})))));
   /* diagnósticos e CID */
-  wrap.append(evoAdmDiag(id,d,p,onRe));
+  corpo.append(evoAdmDiag(id,d,p,onRe));
   /* conduta */
-  wrap.append(evoAdmConduta(id,d,b,onRe,onCh));
+  corpo.append(evoAdmConduta(id,d,b,onRe,onCh));
   /* responsáveis e impressão */
   const diur=evoDiurno(d.dataHora);
   const per=evoData("usr:perfis").perfis, diars=Object.keys(per).filter(e=>per[e].diarista).map(e=>evoAssinatura(per[e]));
   const sd=el("select",{class:"txt"},el("option",{value:""},"Escolha o diarista…"),diars.concat(["Outro"]).map(x=>{ const o=el("option",{value:x},x); if(d.diarista===x||(x==="Outro"&&d.diarista&&!diars.includes(d.diarista))) o.selected=true; return o; }));
   sd.onchange=()=>{ d.diarista=sd.value==="Outro"?"Outro: ":sd.value; onRe(); };
-  wrap.append(card("Assinaturas",
+  corpo.append(card("Assinaturas",
     diur?el("div",{},lab("Diarista (plantão diurno)",true),sd,d.diarista&&d.diarista.startsWith("Outro")?el("div",{style:"margin-top:8px"},lab("Nome e CRM do diarista"),(()=>{ const i=el("input",{class:"txt",value:d.diarista.replace(/^Outro:\s*/,""),placeholder:"Ex.: Dr Fulano CRM-GO 0000"}); i.addEventListener("input",()=>{ d.diarista="Outro: "+i.value; onCh(); }); return i; })()):null)
         :el("p",{class:"hint",style:"margin:0 0 6px"},"Adendo feito no período noturno: sem diarista; assina só o plantonista."),
     evoAssinCtl(d,diur,onRe)));
+  if(finT) wrap.append(corpo);
   { const x=evoFolhaApagarBtn(p.pid,evoAdmPart(id),"adm"); if(x) wrap.append(x); }
   const bar=el("div",{class:"card",id:"evoAdmBar",style:"position:sticky;bottom:0;display:flex;gap:12px;align-items:center;box-shadow:0 -4px 16px rgba(0,0,0,.06)"});
   wrap.append(bar); setTimeout(()=>evoAdmResumo(id,d),0);
@@ -6625,11 +6817,19 @@ function evoSalvoCtl(n){
 }
 function evoAdmResumo(id,d){
   const bar=$("#evoAdmBar"); if(!bar) return; const f=evoAdmFaltam(id,d); bar.innerHTML="";
-  bar.append(f.length?evoPendChips(f,"adendo"):el("span",{style:"color:#2e7d32;font-weight:600;flex:1"},"✓ Pronto para imprimir"),
+  const fin=evoFinTravada(d);
+  bar.append(fin?el("span",{style:"color:#134e40;font-weight:600;flex:1"},"🔒 Adendo finalizado"):f.length?evoPendChips(f,"adendo"):el("span",{style:"color:#2e7d32;font-weight:600;flex:1"},"✓ Pronto para imprimir"),
     evoSalvoCtl(evoAdmPart(id)),
+    fin?"":evoFinBotao(d,f,"o adendo de internação"),
     el("button",{class:"btn",type:"button",onclick:()=>evoAdmImprimir(id,true)},"Pré-visualizar"),
-    el("button",{class:"btn primary",type:"button",disabled:f.length?"disabled":null,onclick:()=>evoAdmImprimir(id,false)},"Salvar e imprimir"));
+    el("button",{class:"btn primary",type:"button",disabled:f.length?"disabled":null,onclick:()=>evoAdmImprimir(id,false)},fin?"Imprimir":"Salvar e imprimir"));
   if(!f.length) bar.lastChild.removeAttribute("disabled");
+}
+/* botão “Finalizar” da barra (some enquanto a folha está em correção: lá o botão é “Concluir correção”) */
+function evoFinBotao(d,f,nome){
+  if(d.edit) return el("button",{class:"btn",type:"button",style:"border-color:#f0c27a",onclick:()=>{ evoFinConcluir(d); renderEvo(); }},"Concluir correção");
+  const bt=el("button",{class:"btn",type:"button",title:f.length?"Preencha os campos obrigatórios para finalizar":"Fecha a folha para edição (consulta e impressão continuam)",onclick:()=>evoFinalizar(d,f,nome)},"🔒 Finalizar");
+  if(f.length) bt.disabled=true; return bt;
 }
 /* ---- campos de data e hora digitáveis (o calendário do navegador trocava o ano ao digitar) ----
    Digita-se só os números: 13101950 vira 13/10/1950. onSet(iso, final) é chamado quando a data fica válida. */
@@ -6816,26 +7016,51 @@ function evoAdmDiag(id,d,p,onRe){
       d.cid.cod?el("div",{class:"ev-sign",style:"display:flex;gap:10px;align-items:center"},el("span",{style:"flex:1"},el("b",{},d.cid.cod)," — ",d.cid.desc),el("button",{class:"btn small",type:"button",onclick:()=>{ d.cid={cod:"",desc:""}; onRe(); }},"Trocar")):
       el("div",{},q,res,el("button",{class:"btn small",type:"button",style:"margin-top:6px",onclick:()=>{ const c=prompt("Código do CID-10 (ex.: R57.2):"); if(!c||!c.trim()) return; const ds=prompt("Descrição:"); if(!ds||!ds.trim()) return; d.cid={cod:c.trim().toUpperCase(),desc:ds.trim(),manual:true}; onRe(); }},"Digitar à mão"))));
 }
+const EVO_ATB_NOVO={prev:false,ini:""};   /* escolha em andamento no “+ Incluir” do antibiótico (sobrevive ao redesenho da tela) */
+function evoAtbDia(a,ref){ const n=daysSince(a.ini,ref); return n&&n>0?"D"+n:"D1"; }
+/* antibióticos do adendo na folha: primeiro os que o paciente já usava ao chegar (com a decisão), depois os iniciados na UTI */
+function evoAtbFolha(k,adm,e){
+  if(k.atbSem) return "Sem antibiótico";
+  const L=k.atbs||[], foco=a=>a.foco?" · foco: <b>"+e(a.foco.toLowerCase())+"</b>":"";
+  const pv=L.filter(a=>a.prev).map(a=>`<b>${e(a.nome)}</b>, início ${fmtDate(a.ini)} (${evoAtbDia(a,adm)} na admissão)${foco(a)} → <b>${a.acao==="suspender"?"suspenso na admissão":"mantido"}</b>`);
+  const nv=L.filter(a=>!a.prev).map(a=>`<b>${e(a.nome)}</b>${a.ini?", início "+fmtDate(a.ini):""}${foco(a)}`);
+  return [pv.length?"Em uso na chegada: "+pv.join("; "):"",nv.length?(pv.length?"Iniciado na UTI: ":"")+nv.join("; "):""].filter(Boolean).join("<br>");
+}
 function evoAdmConduta(id,d,b,onRe,onCh){
   const k=d.conduta, lab=(t,req)=>el("label",{class:"lbl"+(req?" ev-req":"")},t);
   const seg=(o,key,opts)=>el("div",{class:"ev-togs"},opts.map(([v,l])=>el("button",{type:"button",class:"tog"+(o[key]===v?" on":""),"aria-pressed":String(o[key]===v),onclick:()=>{ o[key]=o[key]===v?"":v; onRe(); }},l)));
   const txt=(o,key,ph)=>{ const i=el("input",{class:"txt",value:o[key]||"",placeholder:ph||""}); i.addEventListener("input",()=>{ o[key]=i.value; onCh(); }); return i; };
   const row=(l,...kids)=>el("div",{style:"display:grid;grid-template-columns:170px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid #e7eceb"},el("div",{class:"ev-rowt",style:"font-weight:700;padding-top:6px"},l,el("span",{style:"color:var(--danger)"}," *")),el("div",{},...kids));
-  /* antibióticos: entram também na lista do passômetro médico, com início na data do adendo */
+  /* antibióticos: entram também na lista do passômetro médico.
+     Dois tipos: iniciado na UTI (início = data do adendo) ou já em uso na chegada (início real, informado, e a decisão: manter ou suspender). */
   const atbNome=el("input",{class:"txt",list:"evoAtbList",placeholder:"Antibiótico"});
   const atbFoco=el("select",{class:"txt"},el("option",{value:""},"Foco…"),EVO_FOCOS.map(x=>el("option",{value:x},x)));
-  const ini=(d.dataHora||evoAgoraLocal()).slice(0,10);
+  const ini=(d.dataHora||evoAgoraLocal()).slice(0,10), N=EVO_ATB_NOVO;
+  const passo=a=>(b.atb||[]).find(x=>norm(x.nome)===norm(a.nome)&&x.ini===(a.ini||ini));
+  const acao=(a,v)=>{ a.acao=v; const x=passo(a); if(x) x.fim=v==="suspender"?ini:""; onRe(); };
+  const atbLinha=(a,i)=>el("div",{class:"ev-sign",style:"margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"+(a.prev?";background:#fff7e6;border-color:#f0d29a":"")},
+    el("span",{style:"flex:1;min-width:220px"},el("b",{},a.nome),a.foco?" · foco: "+a.foco:"",el("br"),
+      a.prev?el("span",{},el("b",{},"Já em uso na chegada")," · início "+fmtDate(a.ini)+" ("+evoAtbDia(a,ini)+" na admissão)"):el("span",{},el("b",{},"Iniciado na UTI")," · início "+fmtDate(a.ini||ini))),
+    a.prev?el("div",{class:"ev-togs"},[["manter","Manter"],["suspender","Suspender"]].map(([v,l])=>el("button",{type:"button",class:"tog"+((a.acao||"manter")===v?" on":""),onclick:()=>acao(a,v)},l))):null,
+    el("button",{class:"x-btn",type:"button","aria-label":"Remover",onclick:()=>{ k.atbs.splice(i,1); onRe(); }},"×"));
+  const prevIni=evoDataInput(N.ini||"",v=>{ N.ini=v||""; },{max:ini});
   const atbBox=el("div",{},
-    el("label",{style:"display:flex;gap:6px;align-items:center;margin-bottom:6px"},(()=>{ const c=el("input",{type:"checkbox"}); c.checked=!!k.atbSem; c.onchange=()=>{ k.atbSem=c.checked; onRe(); }; return c; })(),"Sem antibiótico"),
-    (k.atbs||[]).map((a,i)=>el("div",{class:"ev-sign",style:"margin-bottom:6px;display:flex;gap:8px;align-items:center"},el("span",{style:"flex:1"},el("b",{},a.nome)," · foco: "+(a.foco||"—")+" · início "+fmtDate(a.ini||ini)),
-      el("button",{class:"x-btn",type:"button","aria-label":"Remover",onclick:()=>{ k.atbs.splice(i,1); onRe(); }},"×"))),
-    k.atbSem?null:el("div",{style:"display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) auto;gap:8px"},atbNome,atbFoco,
-      el("button",{class:"btn",type:"button",onclick:()=>{
-        const nm=atbNome.value.trim(); if(!nm) return;
-        k.atbs=(k.atbs||[]).concat([{nome:nm,foco:atbFoco.value,ini}]);
-        b.atb=b.atb||[]; if(!b.atb.some(a=>norm(a.nome)===norm(nm)&&!a.fim)) b.atb.push({nome:nm,ini,fim:""});
-        onRe(); toast(nm+" incluído também no passômetro");
-      }},"+ Incluir")),
+    el("label",{style:"display:flex;gap:6px;align-items:center;margin-bottom:6px"},(()=>{ const c=el("input",{type:"checkbox"}); c.checked=!!k.atbSem; c.onchange=()=>{ k.atbSem=c.checked; onRe(); }; return c; })(),"Sem antibiótico (não chegou em uso e não será iniciado)"),
+    (k.atbs||[]).map(atbLinha),
+    k.atbSem?null:el("div",{style:"border:1px dashed #cfd8d6;border-radius:10px;padding:8px"},
+      el("div",{class:"ev-togs",style:"margin-bottom:8px"},[[false,"Iniciar na UTI"],[true,"Já em uso na chegada (veio com o paciente)"]].map(([v,l])=>el("button",{type:"button",class:"tog"+(!!N.prev===v?" on":""),onclick:()=>{ N.prev=v; renderEvo(); }},l))),
+      el("div",{style:"display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr)"+(N.prev?" 130px":"")+" auto;gap:8px;align-items:end"},atbNome,atbFoco,
+        N.prev?el("div",{},el("label",{class:"lbl",style:"margin:0 0 2px"},"Iniciado em"),prevIni):null,
+        el("button",{class:"btn",type:"button",onclick:()=>{
+          const nm=atbNome.value.trim(); if(!nm){ atbNome.focus(); return; }
+          if(N.prev&&!N.ini){ alert("Informe a data em que o antibiótico foi iniciado (antes da admissão na UTI)."); prevIni.focus(); return; }
+          const novo=N.prev?{nome:nm,foco:atbFoco.value,ini:N.ini,prev:true,acao:"manter"}:{nome:nm,foco:atbFoco.value,ini};
+          k.atbs=(k.atbs||[]).concat([novo]);
+          b.atb=b.atb||[]; if(!b.atb.some(a=>norm(a.nome)===norm(nm)&&!a.fim)) b.atb.push({nome:nm,ini:novo.ini,fim:""});
+          N.prev=false; N.ini="";
+          onRe(); toast(nm+" incluído também no passômetro");
+        }},"+ Incluir")),
+      N.prev?el("p",{class:"hint",style:"margin:6px 0 0"},"Use para o antibiótico que o paciente já vinha recebendo (enfermaria, outro hospital, pronto-socorro). A contagem de dias começa na data real de início. Depois de incluir, marque se fica mantido ou se foi suspenso."):null),
     el("datalist",{id:"evoAtbList"},(SHARED.lists.atb||[]).map(x=>el("option",{value:x}))));
   /* protocolos */
   const P=evoData("cfgevo:protocolos").lista.filter(x=>x.ativo!==false);
@@ -7063,18 +7288,20 @@ function evoDiaEditor(id){
   const seg=(o,k,opts)=>el("div",{class:"ev-togs"},opts.map(([v,l])=>el("button",{type:"button",class:"tog"+(o[k]===v?" on":""),"aria-pressed":String(o[k]===v),onclick:()=>{ o[k]=o[k]===v?"":v; onRe(); }},l)));
   const card=(tt,...k)=>el("div",{class:"card"},el("h3",{},tt),...k);
   const pend=Object.keys(d.rev).filter(k=>d.rev[k]==="pend");
-  const trava=evoDiaTravada(id,n), corpo=trava?el("fieldset",{class:"ev-lock",disabled:"","aria-disabled":"true"}):wrap;
+  evoFinTroca(n);
+  const finT=evoFinTravada(d), trava=finT||evoDiaTravada(id,n), corpo=trava?evoFinCorpo(finT):wrap;
   if(!EVO_CTX&&atual&&n<atual&&n.startsWith("evo:"+p.pid+":")){
     const tem=!!EVO_DOCS[atual], rot=`${EVO_TURNO[t.tipo]} de ${fmtDate(t.data)}`;
     wrap.append(el("div",{class:"ev-antiga",role:"alert"},
       el("div",{style:"flex:1;min-width:240px"},el("b",{},`Atenção: esta é a evolução ${EVO_TURNO[d.turno]} de ${fmtDate(d.data)}, não a do plantão atual (${rot}).`),
-        el("div",{style:"margin-top:3px"},trava?"Aberta só para leitura. Para corrigir esta folha, clique em “Editar esta evolução antiga”.":"Você está editando a evolução de um plantão anterior.")),
+        el("div",{style:"margin-top:3px"},finT?"Esta folha está finalizada (só para leitura).":trava?"Aberta só para leitura. Para corrigir esta folha, clique em “Editar esta evolução antiga”.":"Você está editando a evolução de um plantão anterior.")),
       !tem&&evoAdmCobre(id,t)?el("button",{class:"btn primary",type:"button",onclick:()=>{ EVO.tab="adm"; evoTopo(); renderEvo(); }},"Ir para o adendo (vale como a evolução "+rot+")"):
       el("button",{class:"btn primary",type:"button",onclick:()=>{ EVO.evoKey=EVO_DOCS[atual]?atual:evoDiaCriar(id,t); evoTopo(); renderEvo(); }},(tem?"Ir para a evolução ":"Iniciar a evolução ")+rot),
-      trava?el("button",{class:"btn",type:"button",onclick:()=>{
+      trava&&!finT?el("button",{class:"btn",type:"button",onclick:()=>{
         if(!confirm(`Editar a evolução ${EVO_TURNO[d.turno]} de ${fmtDate(d.data)}?\n\nEla NÃO é a evolução do plantão atual (${rot}).`+(d.impresso?"\n\nEsta evolução já foi impressa: depois da alteração, a folha impressa ficará diferente do sistema e será preciso reimprimi-la.":""))) return;
         EVO.destrava=n; renderEvo(); }},"Editar esta evolução antiga"):null));
   }
+  { const fx=evoFinFaixa(d,n); if(fx) wrap.append(fx); }
   if(d.retro) wrap.append(el("div",{class:"ev-sign",style:"margin-bottom:8px"},`Evolução registrada depois (em ${new Date(d.retro).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}, por ${evoQuem(d.retroPor)}). A folha sai com a data e o turno do plantão.`));
   if(d.impresso) wrap.append(el("div",{class:"ev-sign",style:"margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"},
     el("span",{style:"flex:1"},`Impressa em ${new Date(d.impresso).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} por ${evoQuem(d.impressoPor)}`+(d.upd>d.impresso+5000?" · editada depois da impressão":"")),
@@ -7186,10 +7413,12 @@ function evoDiaEditor(id){
 }
 function evoDiaResumo(id,d){
   const bar=$("#evoDiaBar"); if(!bar) return; const f=evoDiaFaltam(id,d); bar.innerHTML="";
-  bar.append(f.length?evoPendChips(f,"evolução"):el("span",{style:"color:#2e7d32;font-weight:600;flex:1"},"✓ Pronta para imprimir"),
+  const fin=evoFinTravada(d);
+  bar.append(fin?el("span",{style:"color:#134e40;font-weight:600;flex:1"},"🔒 Evolução finalizada"):f.length?evoPendChips(f,"evolução"):el("span",{style:"color:#2e7d32;font-weight:600;flex:1"},"✓ Pronta para imprimir"),
     evoSalvoCtl("dia"),
+    fin?"":evoFinBotao(d,f,"a evolução "+evoDiaRotulo(EVO.evoKey||"")),
     el("button",{class:"btn",type:"button",onclick:()=>evoDiaImprimir(id,EVO.evoKey,true)},"Pré-visualizar"),
-    (()=>{ const bt=el("button",{class:"btn primary",type:"button",onclick:()=>evoDiaImprimir(id,EVO.evoKey,false)},"Salvar e imprimir"); if(f.length) bt.disabled=true; return bt; })());
+    (()=>{ const bt=el("button",{class:"btn primary",type:"button",onclick:()=>evoDiaImprimir(id,EVO.evoKey,false)},fin?"Imprimir":"Salvar e imprimir"); if(f.length) bt.disabled=true; return bt; })());
 }
 
 /* ---- folha da evolução (1 página A4; a fonte diminui até 7,5 pt e o laboratório passa de 5 para 3 datas se precisar) ---- */
@@ -7560,7 +7789,7 @@ function evoAdmHtml(id,enf){
     return `${c.data?fmtDate(c.data)+" ":""}<b>${e(c.sitio||"Cultura")}</b>: ${r==="neg"?(culViral(c)?"não detectado":"negativa"):r==="cont"?e(g)+" (contaminante)":g?"<b>"+e(g)+"</b>":"aguardando"}${per.length?" – "+e(per.join(", ")):""}`; }).join(" · ");
   const probs=[evoPOTxt(d.cir),...(p.problemas||[])].filter(Boolean).map(e).join(" · ");
   const k=d.conduta, fx=[k.fixos.adm&&"Faço admissão em UTI",k.fixos.exames&&"Solicito exames admissionais",k.fixos.vig&&"Vigilância e cuidados intensivos"].filter(Boolean).join(" · ");
-  const atb=k.atbSem?"Sem antibiótico":(k.atbs||[]).map(a=>`<b>${e(a.nome)}</b>${a.ini?", início "+fmtDate(a.ini):""}${a.foco?" · foco: <b>"+e(a.foco.toLowerCase())+"</b>":""}`).join("; ");
+  const atb=evoAtbFolha(k,(dh||todayISO()).slice(0,10),e);
   const q=(l,v)=>`<div class="lr"><div class="k">${l}</div><div class="v">${v}</div></div>`;
   const conduta=[q("Dieta",`<b>${e(k.dieta==="GTT"?"Via GTT":k.dieta)}</b>${k.dieta==="Zero"&&k.dietaMot?" · motivo: "+e(k.dietaMot):""}`),q("Antibioticoterapia",atb),
     q("Profilaxia LAMG",`<b>${k.lamg==="sim"?"Sim":"Não"}</b>${k.lamgMot?" · "+e(k.lamgMot):""}`),
@@ -7918,19 +8147,66 @@ function evoCfgProt(body,pode){
     D.lista.push({id:uid(),nome:nome.trim(),texto:"",exames:[],ativo:true}); evoHist(n,`Protocolo novo: ${nome.trim()}`); re(); }},"+ Novo protocolo"));
   body.append(evoCfgHist(n));
 }
+/* lista de Usuários e assinaturas: busca por nome/CRM/login, grupos com título (ordem alfabética), uma linha por pessoa;
+   clicar na linha abre os campos de edição (um por vez). Quem está fora da lista do plantão fica num grupo recolhido no fim. */
+const EVO_USR={q:"",open:""};
+function evoUsrGrupo(p){
+  if(p.generico) return "gen";
+  if(p.inativo||(p.grupo==="int"&&evoIntVencido(p))) return "fora";
+  return p.grupo==="coord"?"coord":p.grupo==="res"?"res":p.grupo==="int"?"int":"plant";
+}
+const EVO_USR_GR=[["coord","Diaristas"],["plant","Plantonistas"],["res","Residentes"],["int","Internos (acesso ativo)"],["fora","Fora da lista do plantão / acesso encerrado"],["gen","Logins compartilhados"]];
+function evoUsrLista(perfis,detalhe,novos){
+  const nomeDe=(k,p)=>p.nome||(/@/.test(k)?k.split("@")[0]:"médico novo");
+  const itens=Object.keys(perfis).map(k=>{ const p=perfis[k]; return {k,p,nome:nomeDe(k,p),g:evoUsrGrupo(p),
+    busca:norm([nomeDe(k,p),p.curto,p.crm,/@/.test(k)?k.split("@")[0]:""].filter(Boolean).join(" "))}; })
+    .sort((x,y)=>x.nome.localeCompare(y.nome,"pt-BR",{sensitivity:"base"}));
+  const q=el("input",{class:"txt",type:"search",placeholder:"Buscar por nome, CRM ou login…",value:EVO_USR.q,style:"flex:1;min-width:220px"});
+  const total=el("span",{class:"hint",style:"margin:0"});
+  const box=el("div",{class:"usr-lista"}), grupos=[];
+  const selo=(t,c)=>el("span",{class:"usr-selo"+(c?" "+c:"")},t);
+  EVO_USR_GR.forEach(([g,tit])=>{
+    const L=itens.filter(x=>x.g===g); if(!L.length) return;
+    const rows=L.map(x=>{
+      const p=x.p, int=p.grupo==="int", login=/@/.test(x.k);
+      const det=el("div",{class:"usr-body"});
+      const abre=()=>{ const on=EVO_USR.open===x.k; box.querySelectorAll(".usr-row.on").forEach(r=>{ r.classList.remove("on"); r.querySelector(".usr-body").innerHTML=""; });
+        EVO_USR.open=on?"":x.k; if(!on){ row.classList.add("on"); det.append(detalhe(x.k)); } };
+      const cab=el("button",{type:"button",class:"usr-cab",onclick:abre},
+        el("span",{class:"usr-nome"},x.nome),
+        el("span",{class:"usr-info"},
+          p.generico?selo("login compartilhado"):login?selo("login: "+x.k.split("@")[0]):null,
+          !p.generico&&!int?(p.crm?selo("CRM "+p.crm):selo("sem CRM","warn")):null,
+          p.diarista&&g!=="coord"?selo("aparece como diarista"):null,
+          int&&p.ate?selo((evoIntVencido(p)?"acesso encerrado em ":"até ")+fmtDate(p.ate,true),evoIntVencido(p)?"warn":""):null,
+          p.inativo?selo("fora do plantão","warn"):null),
+        el("span",{class:"usr-seta"},"▾"));
+      const row=el("div",{class:"usr-row"},cab,det); row._busca=x.busca; row._k=x.k;
+      if(EVO_USR.open===x.k){ row.classList.add("on"); det.append(detalhe(x.k)); }
+      return row; });
+    const sec=el("details",{class:"usr-grp"},el("summary",{},tit+" ",el("span",{class:"hint",style:"margin:0"},"("+L.length+")")),...rows);
+    if(g!=="fora"&&g!=="gen"||L.some(x=>x.k===EVO_USR.open)) sec.open=true;
+    sec._abertoPadrao=sec.open; sec._rows=rows; grupos.push(sec); box.append(sec); });
+  const filtra=()=>{ const t=norm(q.value.trim()); EVO_USR.q=q.value; let n=0;
+    grupos.forEach(sec=>{ let vis=0; sec._rows.forEach(r=>{ const ok=!t||r._busca.includes(t); r.hidden=!ok; if(ok) vis++; });
+      sec.hidden=!vis; sec.open=t?vis>0:sec._abertoPadrao; n+=vis; });
+    total.textContent=t?(n?n+" encontrado"+(n>1?"s":""):"Ninguém encontrado"):itens.length+" cadastrados"; };
+  q.addEventListener("input",filtra); filtra();
+  if(EVO_USR.q) setTimeout(()=>{ q.focus(); },0);
+  return el("div",{},el("div",{class:"usr-topo"},q,total,...novos),box);
+}
 function evoCfgUsr(body){
   const n="usr:perfis", D=evoData(n), re=()=>{ save(); evoPerfilRefresh(); renderEvo(); };
   body.append(el("p",{class:"hint"},"Os médicos cadastrados aqui aparecem na lista “Quem está de plantão” do login geral (medico / clinicamedint24). Para incluir um médico novo, basta “+ Novo médico” e preencher nome, sexo, grupo, CRM e RQE — não é preciso criar login."),
     el("p",{class:"hint"},"Internos: entram pelo mesmo login geral e escolhem o nome na lista. Fazem evoluções e podem solicitar exames e pareceres, mas não têm CRM e não assinam nada — as folhas saem com a linha de assinatura em branco para o médico responsável. Use “+ Novo interno”. O acesso do interno é temporário: vale até a data escolhida e depois ele sai sozinho da lista (o cadastro e as evoluções feitas continuam guardados)."));
-  const lista=el("div");
-  Object.keys(D.perfis).sort().forEach(email=>{
+  const detalhe=email=>{
     const p=D.perfis[email], user=/@/.test(email)?email.split("@")[0]:(p.nome||"médico novo");
     const set=(campo,rot)=>v=>{ if(String(p[campo]||"")===String(v)) return; evoHist(n,`${user}: ${rot} de “${p[campo]||""}” para “${v}”`); p[campo]=v; re(); };
-    if(p.generico){ lista.append(el("div",{class:"card"},el("b",{},user),el("span",{class:"hint"}," · login compartilhado · assinatura: "),el("b",{},evoAssinatura(p)))); return; }
+    if(p.generico) return el("div",{class:"usr-det"},el("span",{class:"hint"},"Login compartilhado · assinatura: "),el("b",{},evoAssinatura(p)));
     const ina=el("input",{type:"checkbox"}); ina.checked=!!p.inativo; ina.onchange=()=>{ p.inativo=ina.checked; evoHist(n,`${user}: ${ina.checked?"fora":"de volta"} da lista do plantão`); re(); };
     const dk=el("input",{type:"checkbox"}); dk.checked=!!p.diarista; dk.onchange=()=>{ p.diarista=dk.checked; evoHist(n,`${user}: diarista ${dk.checked?"sim":"não"}`); re(); };
     const g=(lbl,node,st)=>el("div",{style:st||""},el("label",{class:"lbl"},lbl),node), int=p.grupo==="int";
-    lista.append(el("div",{class:"card"},
+    return (el("div",{class:"usr-det"},
       el("div",{style:"font-weight:700;margin-bottom:8px;display:flex;gap:10px;align-items:center"},el("span",{style:"flex:1"},/@/.test(email)?"Login próprio: ":int?"Interno (sem login próprio): ":"Médico (sem login próprio): ",el("span",{style:"color:var(--accent)"},user)),
         el("label",{style:"display:flex;gap:6px;align-items:center;font-weight:500;font-size:13px"},ina,"Fora da lista do plantão")),
       el("div",{style:"display:grid;grid-template-columns:minmax(0,3fr) 80px 150px 110px;gap:10px"},
@@ -7954,21 +8230,21 @@ function evoCfgUsr(body){
         g("RQE (como sai na folha)",evoInp(p.rqe,set("rqe","RQE"),{placeholder:"Ex.: Medicina Intensiva: RQE 4070 (deixe vazio se não tiver)"})),
         el("label",{style:"display:flex;gap:6px;align-items:center;padding-bottom:9px;white-space:nowrap"},dk,"Aparece como diarista")),
       el("div",{class:"ev-sign",style:"margin-top:10px"},el("span",{class:"hint"},"Assinatura na folha: "),int?el("b",{},"não assina — sai “Elaborada por "+evoInternoTxt(p)+"” e a linha em branco para o médico"):el("b",{},evoAssinatura(p)))));
-  });
-  body.append(lista,
+    };
+  const novos=[
     el("button",{class:"btn",type:"button",onclick:()=>{
       const nm=prompt("Nome completo do novo médico:"); if(!nm||!nm.trim()) return;
       const k="med_"+uid(), nome=nm.trim().replace(/\s+/g," ");
       D.perfis[k]={nome,curto:nome.split(" ")[0],sexo:"M",grupo:"plant",crm:"",rqe:"",diarista:false};
-      evoHist(n,`Médico novo: ${nome}`); re(); }},"+ Novo médico"),
+      evoHist(n,`Médico novo: ${nome}`); EVO_USR.open=k; EVO_USR.q=""; re(); }},"+ Novo médico"),
     el("button",{class:"btn",type:"button",style:"margin-left:8px",onclick:()=>{
       const nm=prompt("Nome completo do novo interno:"); if(!nm||!nm.trim()) return;
       const dd=prompt("Por quantos dias o interno terá acesso? (depois sai sozinho da lista do plantão)","30"); if(dd==null) return;
       const nd=Math.max(1,Math.min(365,parseInt(dd,10)||30));
       const k="int_"+uid(), nome=nm.trim().replace(/\s+/g," "), ate=evoDiasDepois(nd-1);
       D.perfis[k]={nome,curto:nome.split(" ")[0],sexo:"M",grupo:"int",crm:"",rqe:"",diarista:false,ate};
-      evoHist(n,`Interno novo: ${nome} (acesso até ${fmtDate(ate,true)})`); re(); }},"+ Novo interno"),
-    evoCfgHist(n));
+      evoHist(n,`Interno novo: ${nome} (acesso até ${fmtDate(ate,true)})`); EVO_USR.open=k; EVO_USR.q=""; re(); }},"+ Novo interno")];
+  body.append(evoUsrLista(D.perfis,detalhe,novos),evoCfgHist(n));
 }
 
 /* ---- barra de atalhos à direita + gaveta: passômetro, exames, POCUS, pareceres e culturas do paciente aberto ---- */
@@ -8005,13 +8281,14 @@ function evoIrPara(k,b,extra){
 /* a evolução (ou o adendo) aberta agora, para receber texto na conduta */
 function evoDocAlvo(){
   if(!EVO.sel) return null;
-  if(EVO.tab==="dia"&&EVO.evoKey&&EVO_DOCS[EVO.evoKey]) return evoDiaTravada(EVO.sel,EVO.evoKey)?null:EVO_DOCS[EVO.evoKey];
-  if(EVO.tab==="adm") return evoAdmDoc(EVO.sel)||null;
+  if(EVO.tab==="dia"&&EVO.evoKey&&EVO_DOCS[EVO.evoKey]) return evoDiaTravada(EVO.sel,EVO.evoKey)||evoFinTravada(EVO_DOCS[EVO.evoKey])?null:EVO_DOCS[EVO.evoKey];
+  if(EVO.tab==="adm"){ const d=evoAdmDoc(EVO.sel); return d&&!evoFinTravada(d)?d:null; }
   return null;
 }
 function evoParaConduta(txt,silencioso){
   const d=evoDocAlvo();
-  if(!d){ if(!silencioso) alert(EVO.tab==="dia"&&EVO.sel&&evoDiaTravada(EVO.sel,EVO.evoKey)?"A evolução aberta é de um plantão anterior e está só para leitura. Abra a evolução do plantão atual (ou clique em “Editar esta evolução antiga”).":"Abra a evolução diária (ou o adendo) do paciente para levar o texto para a conduta."); return false; }
+  if(!d){ const fd=EVO.tab==="adm"?evoAdmDoc(EVO.sel):EVO_DOCS[EVO.evoKey]; if(!silencioso&&evoFinTravada(fd)){ alert("A folha aberta está finalizada. Para incluir texto, clique em “Editar (registrar correção)” no topo da folha."); return false; }
+    if(!silencioso) alert(EVO.tab==="dia"&&EVO.sel&&evoDiaTravada(EVO.sel,EVO.evoKey)?"A evolução aberta é de um plantão anterior e está só para leitura. Abra a evolução do plantão atual (ou clique em “Editar esta evolução antiga”).":"Abra a evolução diária (ou o adendo) do paciente para levar o texto para a conduta."); return false; }
   const c=d.conduta, at=String(c.livre||"").replace(/\s+$/,"");
   if(at.split("\n").some(l=>l.trim()===txt.trim())){ if(!silencioso) toast("Já está na conduta"); return false; }
   c.livre=(at?at+"\n":"")+txt; evoDocSave(d); renderEvo(); toast("Levado para a conduta da "+(d.turno?"evolução":"admissão")); return true;
@@ -8459,10 +8736,10 @@ function evoTlEventos(id,int){
   const imp=(k,fn)=>int?bt("Imprimir",()=>evoArqImprimir(int,k)):bt("Imprimir",fn);   /* internação encerrada: imprime a partir do arquivo */
   if(p.admissao) add(dt(p.admissao+"T00:00"),"evo","Admissão na UTI",p.plano?"Convênio "+p.plano:"",[],true);
   const adm=evoAdmDoc(id,false);
-  if(adm) add(adm.dataHora?dt(adm.dataHora):adm.criado,"evo","Adendo de internação",(adm.impresso?"impresso":"em andamento")+" · "+quem(adm.autor),int?[bt("Editar",()=>evoArqAbrir(int.pid,"adm")),imp(evoAdmPart(id))]:[bt("Abrir",ir("adm"))]);
+  if(adm) add(adm.dataHora?dt(adm.dataHora):adm.criado,"evo","Adendo de internação",[adm.final?"🔒 finalizado":"",adm.impresso?"impresso":adm.final?"":"em andamento",(adm.edicoes||[]).length?(adm.edicoes.length+" correç"+(adm.edicoes.length>1?"ões":"ão")):""].filter(Boolean).join(", ")+" · "+quem(adm.autor),int?[bt("Editar",()=>evoArqAbrir(int.pid,"adm")),imp(evoAdmPart(id))]:[bt("Abrir",ir("adm"))]);
   evoDiaLista(id).forEach(n=>{ const d=EVO_DOCS[n], f=evoDiaFaltam(id,d);
     add(d.dataHora?dt(d.dataHora):dt(d.data+"T"+(d.turno==="D"?"07:00":"19:00")),"evo","Evolução "+(d.turno==="D"?"diurna":"noturna")+" · plantão de "+fmtDate(d.data),
-      [quem(d.autor),d.impresso?"impressa"+(d.upd>d.impresso+5000?" (editada depois)":""):f.length?"em andamento":"pronta, não impressa",d.retro?"registrada depois":""].filter(Boolean).join(" · "),
+      [quem(d.autor),d.final?"🔒 finalizada"+((d.edicoes||[]).length?" ("+d.edicoes.length+" correç"+(d.edicoes.length>1?"ões":"ão")+")":""):"",d.impresso?"impressa"+(d.upd>d.impresso+5000?" (editada depois)":""):f.length?"em andamento":"pronta, não impressa",d.retro?"registrada depois":""].filter(Boolean).join(" · "),
       int?[bt("Editar",()=>evoArqAbrir(int.pid,"dia",n)),vers(d),imp(n)]:[bt("Abrir",ir("dia",{evoKey:n})),vers(d),bt("Imprimir",()=>evoDiaImprimir(id,n,true))]); });
   evoIqLista(id).forEach(n=>{ const d=EVO_DOCS[n];
     add(evoIqTs(d),"iq",d.titulo||EVO_IQ_TIT,[quem(d.autor),d.impresso?"impressa":"não impressa",String(d.texto||"").replace(/\s+/g," ").slice(0,140)+(String(d.texto||"").length>140?"…":"")].join(" · "),
@@ -9648,10 +9925,10 @@ function evoNav(beds){
       el("div",{class:"l2"},b.nome),
       (()=>{ const c=evoC(b.id), t=[c.nint?"Internação "+c.nint:"",c.pront?"Pront. "+c.pront:""].filter(Boolean).join(" · "); return t?el("div",{class:"l3"},t):null; })(),
       el("span",{class:"ev-st "+(falt.length?"falta":"ok")},falt.length?"Cadastro: falta"+(falt.length>1?"m ":" ")+falt.length:"Cadastro completo"),
-      adm?el("span",{class:"ev-st "+(adm.impresso?"ok":"falta"),style:"margin-left:4px"},adm.impresso?"Adendo ✓":"Adendo em andamento"):null,
+      adm?el("span",{class:"ev-st "+(adm.impresso||adm.final?"ok":"falta"),style:"margin-left:4px"},adm.impresso?"Adendo ✓"+(adm.final?" 🔒":""):adm.final?"Adendo finalizado 🔒":"Adendo em andamento"):null,
       (()=>{ const t=evoTurno(), dn=EVO_DOCS[evoDiaPart(b.id,t)]; const r=(t.tipo==="D"?"Diurna":"Noturna");
         if(!dn&&evoAdmCobre(b.id,t)) return el("span",{class:"ev-st "+(adm&&adm.impresso?"ok":"falta"),style:"margin-left:4px",title:"O adendo de internação vale como a evolução deste turno"},r+" = adendo");
-        return el("span",{class:"ev-st "+(dn&&dn.impresso?"ok":"falta"),style:"margin-left:4px"},dn?(dn.impresso?r+" ✓":(evoDiaFaltam(b.id,dn).length?r+" em andamento":r+" pronta")):r+" pendente"); })()));
+        return el("span",{class:"ev-st "+(dn&&(dn.impresso||dn.final)?"ok":"falta"),style:"margin-left:4px"},dn?(dn.impresso?r+" ✓"+(dn.final?" 🔒":""):dn.final?r+" finalizada 🔒":(evoDiaFaltam(b.id,dn).length?r+" em andamento":r+" pronta")):r+" pendente"); })()));
   });
   return nav;
 }
