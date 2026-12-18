@@ -9214,13 +9214,13 @@ function evoRelDiarAuto(vid){
   for(let i=L.length-1;i>=0;i--){ const x=EVO_DOCS[L[i]]; if(x&&x.turno==="D"&&ok(x.diarista)) return x.diarista; }
   const adm=evoAdmDoc(vid,false); return adm&&evoDiurno(adm.dataHora)&&ok(adm.diarista)?adm.diarista:"";
 }
-/* como o diarista sai no relatório: autor residente → "Staff Médico"; demais (plantonista) → "Médico Diarista".
+/* como o diarista sai no relatório: autor residente ou interno → "Staff Médico"; demais (plantonista) → "Médico Diarista".
    Se o próprio autor é o diarista, não repete. */
 function evoRelDiarTxt(raw,autor){
   const s=String(raw||"").replace(/^Outro:\s*/,"").trim(); if(!s) return "";
   if(autor&&!autor.generico&&autor.grupo==="coord"&&evoAssinatura(autor)===s) return "";
   const m=s.match(/^M[ée]dic([oa])\s+Diarista\s+/i), nome=m?s.slice(m[0].length):s, fem=m?m[1].toLowerCase()==="a":/^Dra\b/i.test(nome);
-  return (autor&&autor.grupo==="res"?(fem?"Staff Médica ":"Staff Médico "):(fem?"Médica Diarista ":"Médico Diarista "))+nome;
+  return (autor&&(autor.grupo==="res"||autor.grupo==="int")?(fem?"Staff Médica ":"Staff Médico "):(fem?"Médica Diarista ":"Médico Diarista "))+nome;
 }
 function evoUltimaDia(vid){ const L=evoDiaLista(vid); return L.length?EVO_DOCS[L[L.length-1]]:null; }
 function evoRelGera(vid,alta){
@@ -9326,7 +9326,7 @@ function evoRelEditor(int,cx,salvar){
     card.append(el("label",{class:"lbl"+(k==="evolucao"?" ev-req":""),style:"margin-top:10px;font-weight:700"},l),t);
   });
   wrap.append(card);
-  {  /* diarista: vem da última evolução diurna; sai ao lado da assinatura (Staff Médico se o autor é residente, Médico Diarista se plantonista) */
+  {  /* diarista: vem da última evolução diurna; sai ao lado da assinatura (Staff Médico se o autor é residente ou interno, Médico Diarista se plantonista) */
     const per=evoData("usr:perfis").perfis, diars=Object.keys(per).filter(x=>per[x].diarista).map(x=>evoAssinatura(per[x]));
     const autor=evoPerfil(d.autor)||EVO.perfil, cur=d.campos.diarista||"", outro=cur.startsWith("Outro")||(!!cur&&!diars.includes(cur));
     const sd=el("select",{class:"txt"},el("option",{value:""},"Sem diarista"),diars.concat(["Outro"]).map(x=>{ const o=el("option",{value:x},x); if((x==="Outro"&&outro)||(!outro&&cur===x)) o.selected=true; return o; }));
