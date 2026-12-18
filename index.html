@@ -722,6 +722,7 @@ html.noite #loginOv .btn:not(.primary){background:transparent;border-color:#2e45
 .ev-lock{border:0;margin:0;padding:0;min-width:0;opacity:.72;pointer-events:none}
 .ev-lock.ev-fin-lock{opacity:1;pointer-events:auto}.ev-fin-lock textarea,.ev-fin-lock input,.ev-fin-lock select{background:#f7f9f9;color:inherit}
 .ev-fin-lock button{pointer-events:none}
+.ev-lock .ev-copy{pointer-events:auto;opacity:1;cursor:pointer}
 .usr-topo{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--bg,#f4f7f6);padding:8px 0 10px;margin-bottom:6px}
 .usr-grp{border:1px solid #dde4e3;border-radius:12px;background:#fff;margin-bottom:10px;overflow:hidden}
 .usr-grp>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:#f3f7f6;font-size:15px}
@@ -6596,9 +6597,23 @@ function evoFinTroca(n){
   if(EVO_FIN_ED&&EVO_FIN_ED!==n){ const o=EVO_DOCS[EVO_FIN_ED]; if(o&&o.edit) evoFinConcluir(o,true); EVO_FIN_ED=""; }
 }
 /* corpo da folha só para leitura: campos desativados e cliques bloqueados (rolagem e seleção de texto continuam) */
+/* copia só o texto (funciona também com a folha finalizada/travada: o botão é um <span>, não um <button>) */
+async function evoCopiaTexto(t,nome){
+  t=String(t||"").trim(); if(!t){ toast("Não há texto para copiar."); return; }
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(t); toast(nome+" copiada."); return; } }catch(e){}
+  const ta=el("textarea",{style:"position:fixed;left:-9999px;top:0"}); ta.value=t; document.body.append(ta); ta.select();
+  let ok=false; try{ ok=document.execCommand("copy"); }catch(e){} ta.remove();
+  toast(ok?nome+" copiada.":"Não foi possível copiar automaticamente.");
+}
+function evoBtnCopiar(get,nome){
+  const go=e=>{ e.preventDefault(); e.stopPropagation(); evoCopiaTexto(get(),nome); };
+  const b=el("span",{class:"btn small ev-copy",role:"button",tabindex:"0",title:"Copiar o texto para colar em outro lugar",onclick:go},"Copiar texto");
+  b.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" ") go(e); });
+  return b;
+}
 function evoFinCorpo(fin){
   const f=el("fieldset",{class:"ev-lock"+(fin?" ev-fin-lock":""),disabled:"","aria-disabled":"true"});
-  if(fin) f.addEventListener("click",e=>{ if(!e.target.closest("summary")){ e.preventDefault(); e.stopPropagation(); } },true);
+  if(fin) f.addEventListener("click",e=>{ if(!e.target.closest("summary,.ev-copy")){ e.preventDefault(); e.stopPropagation(); } },true);
   return f;
 }
 function evoFinHora(t){ return new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); }
@@ -6723,7 +6738,8 @@ function evoAdmEditor(id){
       d.procedencia==="Outro"?el("div",{class:"s2"},lab("Qual?",true),txt(d,"procedOutro","Ex.: hemodinâmica")):el("div",{class:"s2"},lab("Admissão na UTI (passômetro)"),el("div",{class:"ev-ro"},b.admissao?fmtDate(b.admissao,true):"—"))),
     el("div",{class:"ev-g",style:"margin-top:10px"},el("div",{class:"s2"},lab("Convênio"),evoPlanoCampo(id))),
     el("div",{style:"margin-top:10px"},lab("Queixa principal",true),txt(d,"queixa","Ex.: dor abdominal intensa há 2 dias")),
-    el("div",{style:"margin-top:10px"},lab("História da doença atual",true),area(d,"hda","Descreva a história…",130))));
+    el("div",{style:"margin-top:10px"},lab("História da doença atual",true),area(d,"hda","Descreva a história…",130),
+      el("div",{style:"margin-top:6px;display:flex;justify-content:flex-end"},evoBtnCopiar(()=>d.hda,"História da doença atual")))));
   /* cirurgia */
   const cir=d.cir;
   corpo.append(card("Cirurgia realizada nos últimos 30 dias",seg(cir,"sim",[["nao","Não"],["sim","Sim"]]),
