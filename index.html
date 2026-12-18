@@ -9207,6 +9207,21 @@ function evoHabitosTxt(adm){
   const so=adm&&adm.social||{}, sn=v=>v==="sim"?"sim":v==="ex"?"ex":v==="nao"?"não":"";
   return [so.tab?"Tabagista: "+sn(so.tab)+(so.tabTxt?" ("+so.tabTxt+")":""):"",so.eti?"Etilista: "+sn(so.eti):"",so.drogas==="sim"?"Drogas ilícitas: sim":""].filter(Boolean).join(" · ");
 }
+/* diarista do relatório de alta: o da evolução diurna mais recente (ou do adendo, se feito de dia) */
+function evoRelDiarAuto(vid){
+  const ok=x=>x&&String(x).replace(/^Outro:\s*/,"").trim();
+  const L=evoDiaLista(vid);
+  for(let i=L.length-1;i>=0;i--){ const x=EVO_DOCS[L[i]]; if(x&&x.turno==="D"&&ok(x.diarista)) return x.diarista; }
+  const adm=evoAdmDoc(vid,false); return adm&&evoDiurno(adm.dataHora)&&ok(adm.diarista)?adm.diarista:"";
+}
+/* como o diarista sai no relatório: autor residente ou interno → "Staff Médico"; demais (plantonista) → "Médico Diarista".
+   Se o próprio autor é o diarista, não repete. */
+function evoRelDiarTxt(raw,autor){
+  const s=String(raw||"").replace(/^Outro:\s*/,"").trim(); if(!s) return "";
+  if(autor&&!autor.generico&&autor.grupo==="coord"&&evoAssinatura(autor)===s) return "";
+  const m=s.match(/^M[ée]dic([oa])\s+Diarista\s+/i), nome=m?s.slice(m[0].length):s, fem=m?m[1].toLowerCase()==="a":/^Dra\b/i.test(nome);
+  return (autor&&(autor.grupo==="res"||autor.grupo==="int")?(fem?"Staff Médica ":"Staff Médico "):(fem?"Médica Diarista ":"Médico Diarista "))+nome;
+}
 function evoUltimaDia(vid){ const L=evoDiaLista(vid); return L.length?EVO_DOCS[L[L.length-1]]:null; }
 function evoRelGera(vid,alta){
   const b=SV.med.beds.find(x=>x.id===vid), p=pacOf(vid), c=evoC(vid), adm=evoAdmDoc(vid,false), ult=evoUltimaDia(vid), fem=c.sexo==="F";
@@ -9236,6 +9251,7 @@ function evoRelGera(vid,alta){
   f.imagem=(b.imagem||[]).filter(x=>x.nome).sort((a,z)=>String(a.data).localeCompare(String(z.data))).map(x=>`${x.nome}${x.data?" "+fmtDate(x.data,true):""}${x.achado?": "+x.achado:""}`).join("\n");
   f.lab=labEspOn(b)?(b.labesp.exames||[]).filter(x=>x.nome).map(x=>{ const r=(x.res||[]).filter(y=>y&&String(y.valor||"").trim()).sort(ordData); return `${x.nome}${x.unidade?" ("+x.unidade+")":""}: `+r.map(y=>`${y.valor}${y.data?" ("+fmtDate(y.data)+")":""}`).join(", "); }).join("\n"):"";
   f.conduta="";
+  f.diarista=evoRelDiarAuto(vid);
   return f;
 }
 /* gravidade na última evolução (aviso ao dar alta, exceto óbito) */
@@ -9251,6 +9267,7 @@ function evoRelHtml(vid,int){
   const b=SV.med.beds.find(x=>x.id===vid), p=pacOf(vid), c=evoC(vid), e=x=>esc(String(x==null?"":x).replace(EVO_ESPACOS," "));
   const idade=evoIdade(c.nasc), cel=(span,l,v,cls)=>`<div class="${cls||""}" style="grid-column:span ${span}"><label>${l}</label><div class="v">${e(v||"—")}</div></div>`;
   const autor=evoPerfil(d.autor)||EVO.perfil, logo=SHARED.logo?`<img src="${SHARED.logo}" alt="">`:"";
+  const diar=evoRelDiarTxt(d.campos.diarista!==undefined?d.campos.diarista:evoRelDiarAuto(vid),autor);
   const sec=EVO_REL_CAMPOS.filter(([k])=>String(d.campos[k]||"").trim()&&!["admissao","alta","alergias"].includes(k)).map(([k,l])=>`<h3>${e(l)}</h3><p style="white-space:pre-wrap">${e(d.campos[k])}</p>`).join("");
   const alg=d.campos.alergias!==undefined?String(d.campos.alergias||"").trim():(c.alergias||"");
   const tags=[]; if(alg) tags.push(`<span class="tag${/^nega/i.test(alg)?" o":""}">${/^nega/i.test(alg)?"ALERGIAS: NEGA":"ALERGIA: "+e(alg.toUpperCase())}</span>`);
@@ -9259,18 +9276,19 @@ function evoRelHtml(vid,int){
 <div class="id">${cel(5,"Nome",p.nome,"nm")}${cel(3,"Nascimento · idade",(c.nasc?fmtDate(c.nasc,true):"")+(idade!=null?" · "+idade+" anos":""))}${cel(1,"Sexo",c.sexo)}${cel(1,"Leito",b?bedLabel(b).replace(/^Leito /,""):"")}${cel(2,...evoNintCel(c))}
 ${cel(2,"Convênio",p.plano)}${cel(5,"Admissão",d.campos.admissao)}${cel(5,"Alta",d.campos.alta)}</div>
 <div class="alerts">${tags.join("")}</div>${sec}
-${evoEhInterno(autor)?evoSigs("",autor):`<div class="sig um"><div class="ln">${e(evoAssinatura(autor))}</div></div>`}
+${evoEhInterno(autor)?evoSigs(diar?e(diar):"",autor):`<div class="sig${diar?"":" um"}">${diar?`<div class="dr">${e(diar)}</div>`:""}<div class="ln">${e(evoAssinatura(autor))}</div></div>`}
 <div class="foot">Evolução de alta da UTI · ${e(p.nome)}</div></div>`;
 }
 /* texto para colar no Word: título, identificação e seções (com formatação simples) */
 function evoRelWord(vid,int){
   const d=int.docs[evoRelKey(int.pid)], p=pacOf(vid), c=evoC(vid), e=x=>esc(String(x==null?"":x).replace(EVO_ESPACOS," ")), idade=evoIdade(c.nasc);
+  const autor=evoPerfil(d.autor)||EVO.perfil, diar=evoRelDiarTxt(d.campos.diarista!==undefined?d.campos.diarista:evoRelDiarAuto(vid),autor);
   const id=[["Nome",p.nome],["Nascimento",(c.nasc?fmtDate(c.nasc,true):"")+(idade!=null?" ("+idade+" anos)":"")],["Nº internação",c.nint],["Prontuário",c.pront],["Convênio",p.plano],["Admissão",d.campos.admissao],["Alta",d.campos.alta]].filter(x=>x[1]);
   const html=`<div style="font-family:Arial;font-size:11pt"><p style="font-size:13pt"><b>EVOLUÇÃO DE ALTA DA UTI</b></p>`+id.map(([k,v])=>`<b>${k}:</b> ${e(v)}`).join("<br>")
     +EVO_REL_CAMPOS.filter(([k])=>String(d.campos[k]||"").trim()&&!["admissao","alta"].includes(k)).map(([k,l])=>`<p><b>${e(l.toUpperCase())}</b><br>${e(d.campos[k]).replace(/\n/g,"<br>")}</p>`).join("")
-    +`<p>${e(evoAssinDocTxt(evoPerfil(d.autor)||EVO.perfil))}</p></div>`;
+    +`<p>${e(evoAssinDocTxt(autor))}${diar?"<br>"+e(diar):""}</p></div>`;
   const txt="EVOLUÇÃO DE ALTA DA UTI\n"+id.map(([k,v])=>k+": "+v).join("\n")+"\n\n"
-    +EVO_REL_CAMPOS.filter(([k])=>String(d.campos[k]||"").trim()&&!["admissao","alta"].includes(k)).map(([k,l])=>l.toUpperCase()+"\n"+d.campos[k]).join("\n\n")+"\n\n"+evoAssinDocTxt(evoPerfil(d.autor)||EVO.perfil);
+    +EVO_REL_CAMPOS.filter(([k])=>String(d.campos[k]||"").trim()&&!["admissao","alta"].includes(k)).map(([k,l])=>l.toUpperCase()+"\n"+d.campos[k]).join("\n\n")+"\n\n"+evoAssinDocTxt(autor)+(diar?"\n"+diar:"");
   return {html,txt};
 }
 async function evoCopiar(html,txt){
@@ -9294,6 +9312,7 @@ function evoRelEditor(int,cx,salvar){
   const ch=()=>{ d.upd=Date.now(); salvar(true); };
   /* relatórios iniciados antes dos campos "Alergias" e "Hábitos": completa com os dados do sistema */
   if(!d.impresso&&(d.campos.alergias===undefined||d.campos.habitos===undefined)){ const g=cx.gera(); ["alergias","habitos"].forEach(k=>{ if(d.campos[k]===undefined) d.campos[k]=g[k]||""; }); salvar(true); }
+  if(!d.impresso&&d.campos.diarista===undefined){ d.campos.diarista=cx.gera().diarista||""; salvar(true); }   /* relatórios de antes do campo "Diarista" */
   if(a&&a.data&&evoAltaTxt(a)!==d.campos.alta&&(!String(d.campos.alta||"").trim()||d.altaAuto)){ d.campos.alta=evoAltaTxt(a); d.altaAuto=true; salvar(true); }   /* a saída registrada completa o campo "Alta" */
   if(d.impresso) wrap.append(el("div",{class:"ev-sign",style:"margin-bottom:8px"},`Impresso em ${new Date(d.impresso).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} por ${evoQuem(d.impressoPor)}`+(d.upd>d.impresso+5000?" · editado depois da impressão":"")));
   const card=el("div",{class:"card"},el("div",{style:"display:flex;gap:10px;align-items:center;margin-bottom:6px"},el("h3",{style:"margin:0;flex:1"},"Evolução de alta da UTI"),
@@ -9307,6 +9326,16 @@ function evoRelEditor(int,cx,salvar){
     card.append(el("label",{class:"lbl"+(k==="evolucao"?" ev-req":""),style:"margin-top:10px;font-weight:700"},l),t);
   });
   wrap.append(card);
+  {  /* diarista: vem da última evolução diurna; sai ao lado da assinatura (Staff Médico se o autor é residente ou interno, Médico Diarista se plantonista) */
+    const per=evoData("usr:perfis").perfis, diars=Object.keys(per).filter(x=>per[x].diarista).map(x=>evoAssinatura(per[x]));
+    const autor=evoPerfil(d.autor)||EVO.perfil, cur=d.campos.diarista||"", outro=cur.startsWith("Outro")||(!!cur&&!diars.includes(cur));
+    const sd=el("select",{class:"txt"},el("option",{value:""},"Sem diarista"),diars.concat(["Outro"]).map(x=>{ const o=el("option",{value:x},x); if((x==="Outro"&&outro)||(!outro&&cur===x)) o.selected=true; return o; }));
+    const prev=el("p",{class:"hint",style:"margin:6px 0 0"}), upd=()=>{ const t=evoRelDiarTxt(d.campos.diarista,autor); prev.textContent=t?"Na folha: "+t:"Não sai diarista na folha."; };
+    sd.onchange=()=>{ d.campos.diarista=sd.value==="Outro"?"Outro: ":sd.value; d.upd=Date.now(); salvar(); };
+    const box=el("div",{class:"card"},el("label",{class:"lbl",style:"font-weight:700"},"Diarista"),sd);
+    if(outro){ const i=el("input",{class:"txt",style:"margin-top:8px",value:cur.replace(/^Outro:\s*/,""),placeholder:"Ex.: Dr Fulano CRM-GO 0000"}); i.addEventListener("input",()=>{ d.campos.diarista="Outro: "+i.value; ch(); upd(); }); box.append(i); }
+    box.append(prev); upd(); wrap.append(box);
+  }
   const falta=!String(d.campos.evolucao||"").trim();
   wrap.append(el("div",{class:"card",style:"position:sticky;bottom:0;display:flex;gap:10px;align-items:center;box-shadow:0 -4px 16px rgba(0,0,0,.06)"},
     el("div",{style:"flex:1;font-weight:600;color:"+(falta?"var(--danger)":"#2e7d32")},falta?"Para imprimir, escreva a evolução durante a internação":"✓ Pronto"),
