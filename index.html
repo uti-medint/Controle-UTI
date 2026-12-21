@@ -6822,6 +6822,8 @@ function evoPendChips(f,nomeDoc){
 }
 function evoIrPend(a,nomeDoc){
   if(!a) return;
+  if(a.tab==="cad"&&EVO.arqEd){   /* internação encerrada: o cadastro fica em “Dados da saída” */
+    EVO.arqVoltaFolha=EVO.arqEd; EVO.arqEd=null; EVO.arqTab="saida"; evoTopo(); renderEvo(); setTimeout(()=>evoAchaCampo(a),80); return; }
   if(a.tab&&a.tab!==EVO.tab){
     const s=$("#evoApp section.editor");
     EVO.volta={sel:EVO.sel,tab:EVO.tab,top:s?s.scrollTop:0,nome:nomeDoc};
@@ -9520,6 +9522,7 @@ function evoArqEditor(){
     const trocado=p.pid&&p.pid!==pid;
     if(trocado) wrap.append(evoIdTrocadoCard(int,salvar));
     if(!trocado) wrap.append(evoJuntarEncCard(int));
+    if(p.nome!==EVO_SEM_ID&&!trocado) wrap.append(evoArqCadCard(int,salvar));
     if(p.nome!==EVO_SEM_ID){   /* nº de internação e prontuário: podem ser corrigidos depois da alta */
       const ce=()=>{ p.evc=(p.evc&&typeof p.evc==="object")?p.evc:{}; return p.evc; };
       const pr=el("input",{class:"txt",value:c.pront||"",inputmode:"numeric",autocomplete:"off",placeholder:"nº do prontuário"});
@@ -9540,6 +9543,31 @@ function evoArqEditor(){
     wrap.append(evoRelEditor(int,cx,salvar));
   }
   return wrap;
+}
+/* cadastro usado nas folhas (nascimento, sexo, peso, altura, alergias, reanimação): pode ser completado depois da alta,
+   para que uma folha incluída no prontuário encerrado possa ser impressa */
+function evoArqCadCard(int,salvar){
+  const p=int.id.pac||(int.id.pac={pid:int.pid}), c=()=>{ if(!p.evc||typeof p.evc!=="object") p.evc={}; return p.evc; };
+  const set=(k,v,re)=>{ const x=c(); if(v) x[k]=v; else delete x[k]; x.upd=Date.now(); x.by=EVO.eu; salvar(!re); };
+  const lab=(t,req)=>el("label",{class:"lbl"+(req?" ev-req":"")},t);
+  const inp=(k,ph,im)=>{ const i=el("input",{class:"txt",value:c()[k]||"",placeholder:ph||"",autocomplete:"off"}); if(im) i.setAttribute("inputmode",im);
+    i.addEventListener("input",()=>set(k,i.value.trim(),false)); i.addEventListener("change",()=>set(k,i.value.trim(),false)); return i; };
+  const tog=(k,ops)=>el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},...ops.map(([v,t])=>el("button",{class:"tog sm"+(c()[k]===v?" on":""),type:"button",onclick:()=>set(k,c()[k]===v?"":v,true)},t)));
+  const nasc=el("input",{class:"txt",type:"date",value:c().nasc||"",max:todayISO()}); nasc.addEventListener("change",()=>set("nasc",nasc.value,false));
+  const aler=inp("alergias","Ex.: Dipirona, contraste iodado");
+  const volta=EVO.arqVoltaFolha&&EVO.arqVoltaFolha.pid===int.pid?EVO.arqVoltaFolha:null;
+  return el("div",{class:"card"},el("h3",{},"Cadastro usado nas folhas"),
+    volta?el("div",{class:"ev-volta",style:"display:flex;gap:8px;align-items:center;margin-bottom:10px"},el("span",{style:"flex:1"},"Você veio da folha em edição. Preencha o que falta e volte."),
+      el("button",{class:"btn primary",type:"button",onclick:()=>{ EVO.arqEd=volta; EVO.arqVoltaFolha=null; evoTopo(); renderEvo(); }},"← Voltar para a folha")):null,
+    el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px"},
+      el("div",{},lab("Data de nascimento",true),nasc),
+      el("div",{},lab("Sexo",true),tog("sexo",[["F","Feminino"],["M","Masculino"]])),
+      el("div",{},lab("Peso (kg)",true),inp("peso","ex.: 62","decimal")),
+      el("div",{},lab("Altura (m)",true),inp("altura","ex.: 1,60","decimal")),
+      el("div",{style:"grid-column:1/-1"},lab("Alergias",true),el("div",{style:"display:flex;gap:8px"},aler,el("button",{class:"btn",type:"button",onclick:()=>{ aler.value="Nega"; set("alergias","Nega",true); }},"Nega"))),
+      el("div",{style:"grid-column:1/-1"},lab("Status de reanimação",true),tog("reanim",[["pleno","Suporte pleno"],["lim","Limitação de suporte"]]),
+        c().reanim==="lim"?el("div",{style:"margin-top:8px"},inp("reanimTxt","Qual limitação? Ex.: não intubar")):null)),
+    el("p",{class:"hint",style:"margin:10px 0 0"},"Vale para as folhas desta internação ainda não impressas."));
 }
 /* o cadastro gravado nesta internação é de OUTRA internação (pid diferente): aconteceu quando a trava do leito
    real sobrescreveu o cadastro durante a edição de uma folha. As folhas estão certas; só a identificação foi trocada. */
