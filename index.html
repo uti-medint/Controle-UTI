@@ -2998,6 +2998,9 @@ let cotaAte=0, againForce=false; const ultEnvio={};
 const EVO_INTERVALO=30000, EVO_PAUSA=5000, EVO_ENVIO_MIN=15000;   /* folhas da Evolução, digitando sem parar: 1 envio a cada 30 s; parou de digitar 5 s: envia (no máximo 1 a cada 15 s). Era 1 minuto por causa da cota do plano gratuito; no plano pago o custo é mínimo */
 async function pushDirty(force){
   if(!NET||Date.now()<cotaAte) return;
+  /* folhas de internação encerrada abertas agora (leito "de mentira"): o cadastro e as folhas dela não podem ir para os
+     leitos reais nem para o servidor. Tenta de novo logo depois (300 ms: fora do contexto). */
+  if(EVO_CTX){ setTimeout(()=>pushDirty(force),300); return; }
   if(pushing){ again=true; if(force) againForce=true; return; }
   pushing=true; let sent=false, falha=null, pulou=false;
   try{
@@ -3090,7 +3093,7 @@ function naoEnviadas(){ if(!NET) return []; return partNames().filter(n=>synced[
 function evoNaoEnviadas(){ if(!NET||!EVO.on) return []; return Object.keys(EVO_DOCS).filter(n=>EVO_DOCS[n]&&synced[n]!==serialize(n)); }
 function evoRascKey(){ return "evo_rasc_"+EVO.email; }
 function evoRascGuarda(){
-  if(!NET||!EVO.on||!EVO.email) return;
+  if(!NET||!EVO.on||!EVO.email||EVO_CTX) return;
   try{
     const o={}; evoNaoEnviadas().forEach(n=>{ o[n]={v:EVO_DOCS[n],b:synced[n]||"",ts:Date.now()}; });
     if(Object.keys(o).length) localStorage.setItem(evoRascKey(),JSON.stringify(o)); else localStorage.removeItem(evoRascKey());
@@ -8937,6 +8940,7 @@ function evoIdSync(){
   Object.keys(aus).forEach(pid=>{ if(vistos.has(pid)) delete aus[pid]; });
   evoPidsLocais().forEach(pid=>{
     if(presentes.has(pid)) return;
+    if(!vistos.has(pid)&&(EVO.idx||[]).some(x=>x.pid===pid)){ evoArquivar(pid); return; }   /* já está no arquivo: junta e tira dos leitos */
     const k=evoIdKey(pid); let d=EVO_DOCS[k];
     if(!(d&&d.alta)){
       if(vistos.has(pid)) return;
@@ -9001,6 +9005,11 @@ function evoIntLocal(pid){
   return {pid,id,docs,arquivada:false};
 }
 const EVO_SEM_ID="Paciente sem identificação";
+/* folhas sem o retrato (id) no servidor: monta a internação só com elas (para juntar ao arquivo) */
+function evoIntSoFolhas(pid){
+  const docs={}; Object.keys(EVO_DOCS).forEach(k=>{ if(k.startsWith("evo:"+pid+":")&&k!==evoIdKey(pid)&&EVO_DOCS[k]) docs[k]=EVO_DOCS[k]; });
+  return Object.keys(docs).length?{pid,id:{tipo:"id",pid,pac:{pid},bed:{},alta:{},criado:Date.now(),upd:Date.now()},docs,arquivada:false}:null;
+}
 /* o que há guardado na internação (para decidir sobre as folhas antigas sem identificação) */
 function evoIntResumo(docs){
   const v=Object.values(docs||{}).filter(Boolean), n=t=>v.filter(d=>d.tipo===t&&!d.excluida).length, pl=(k,s,p)=>k?k+" "+(k>1?p:s):"";
@@ -9010,7 +9019,7 @@ function evoIdxDe(int){
   const p=int.id.pac||{}, c=p.evc||{}, a=int.id.alta||{};
   return {tipo:"idx",pid:int.pid,nome:p.nome||"",nn:norm(p.nome||""),nasc:c.nasc||"",nint:c.nint||"",pront:c.pront||"",sexo:c.sexo||"",leito:int.id.leito||"",admissao:p.admissao||"",
     admDoc:((int.docs["evo:"+int.pid+":adm"]||{}).dataHora||"").slice(0,10),
-    alta:{data:a.data||"",motivo:a.motivo||"",outro:a.outro||"",...(a.viaLimpar?{viaLimpar:true}:{}),...(a.confirmada?{confirmada:true}:{}),...(a.naoConfirmada?{naoConfirmada:true}:{})},rel:!!int.docs[evoRelKey(int.pid)],resumo:evoIntResumo(int.docs),ts:Date.now(),by:EVO.eu};
+    alta:{data:a.data||"",motivo:a.motivo||"",outro:a.outro||"",...(a.viaLimpar?{viaLimpar:true}:{}),...(a.confirmada?{confirmada:true}:{}),...(a.naoConfirmada?{naoConfirmada:true}:{})},rel:!!int.docs[evoRelKey(int.pid)],resumo:evoIntResumo(int.docs),ts:Date.now(),by:EVO.eu,...(p.pid&&p.pid!==int.pid?{trocado:true}:{})};
 }
 /* nº de folhas guardadas (adendo, evoluções, intercorrências, relatório…), sem contar as excluídas */
 function evoArqNFolhas(docs){ return Object.values(docs||{}).filter(d=>d&&typeof d==="object"&&!d.excluida).length; }
@@ -9105,7 +9114,8 @@ async function evoArqJuntaExistente(int){
     if(!(lp.problemas||[]).length&&Array.isArray(ap.problemas)&&ap.problemas.length) lp.problemas=ap.problemas.slice();
     if(ap.evc){ lp.evc=lp.evc||{}; Object.keys(ap.evc).forEach(f=>{ if(ap.evc[f]&&!String(lp.evc[f]==null?"":lp.evc[f]).trim()) lp.evc[f]=ap.evc[f]; }); } }
   if(!li.leito&&ai.leito) li.leito=ai.leito;
-  const aa=ai.alta||{}, la=li.alta||(li.alta={});
+  const aa=ai.alta||{}; if((!li.alta||li.alta.naoConfirmada||!li.alta.data)&&aa.data) li.alta=JSON.parse(JSON.stringify(aa));
+  const la=li.alta||(li.alta={});
   if(!evoMotivoTxt(la)&&evoMotivoTxt(aa)){ la.motivo=aa.motivo; la.outro=aa.outro||""; }
   ["data","hora","viaLimpar","confirmada","confirmadoCom"].forEach(f=>{ if(!la[f]&&aa[f]) la[f]=aa[f]; });
   if(evoSaidaConfirmada(aa)) delete la.naoConfirmada;
@@ -9118,7 +9128,7 @@ async function evoArqJuntaExistente(int){
 EVO.arquivando={};
 async function evoArquivar(pid){
   if(!evoArqOk()||EVO.arquivando[pid]) return;
-  const int=evoIntLocal(pid); if(!int) return;
+  const int=evoIntLocal(pid)||evoIntSoFolhas(pid); if(!int) return;
   EVO.arquivando[pid]=true;
   try{
     /* a internação pode já estar no arquivo (outro computador a levou antes e uma cópia antiga, às vezes só o
@@ -9257,6 +9267,7 @@ function evoArqCtx(pid,fn){
   const p0=SHARED.pac[vid], salvos={}, aEL=EventTarget.prototype.addEventListener, sT=window.setTimeout;
   Object.keys(int.docs).forEach(k=>{ salvos[k]=EVO_DOCS[k]; EVO_DOCS[k]=int.docs[k]; });
   SHARED.pac[vid]=int.id.pac; SV.med.beds.unshift(bed);
+  const pac0=JSON.stringify(int.id.pac);
   EVO_CTX={pid,vid,reRender:false}; const ref0=EVO_FIM_REF; EVO_FIM_REF=(int.id.alta&&int.id.alta.data)||"";
   const antes=sn();
   /* ouvintes e temporizadores curtos criados agora voltam a rodar dentro deste contexto */
@@ -9266,6 +9277,8 @@ function evoArqCtx(pid,fn){
   try{ return fn(vid); }
   finally{
     EventTarget.prototype.addEventListener=aEL; window.setTimeout=sT; EVO_FIM_REF=ref0;
+    if(JSON.parse(pac0).pid===pid&&(!int.id.pac||int.id.pac.pid!==pid)){   /* cadastro trocado por outro paciente (ex.: trava do leito real): volta */
+      int.id.pac=JSON.parse(pac0); logEv("trava_pid",{pid,nome:int.id.pac.nome||"",leito:vid,det:"cadastro da internação encerrada ia ser trocado; mantido"}); }
     int.id.bed=JSON.parse(JSON.stringify({atb:bed.atb||[],culturas:bed.culturas||[],imagem:bed.imagem||[],labesp:bed.labesp||{on:false,exames:[]}}));
     Object.keys(EVO_DOCS).forEach(k=>{ if(k.startsWith(pre)&&k!==ik&&EVO_DOCS[k]) int.docs[k]=EVO_DOCS[k]; });
     mudou=sn()!==antes; re=EVO_CTX.reRender;
@@ -9504,7 +9517,9 @@ function evoArqEditor(){
       el("p",{class:"hint",style:"margin:10px 0 0"},!a.detectada?"":a.viaLimpar?`Informada no “Limpar leito” por ${evoQuem(a.por)} em ${new Date(a.detectada).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}`+(a.confirmadoCom?` · saída confirmada pela enfermagem com ${a.confirmadoCom}`:"")+".":naoConf?"Data provisória: o dia em que o paciente deixou de aparecer no leito.":`Saída registrada automaticamente em ${new Date(a.detectada).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}, quando o leito foi encontrado limpo. Confira a data.`)));
     if(p.nome===EVO_SEM_ID) wrap.append(evoSemIdIdentifica(int,salvar));
     const vc=evoArqVersCard(int); if(vc) wrap.append(vc);
-    wrap.append(evoJuntarEncCard(int));
+    const trocado=p.pid&&p.pid!==pid;
+    if(trocado) wrap.append(evoIdTrocadoCard(int,salvar));
+    if(!trocado) wrap.append(evoJuntarEncCard(int));
     if(p.nome!==EVO_SEM_ID){   /* nº de internação e prontuário: podem ser corrigidos depois da alta */
       const ce=()=>{ p.evc=(p.evc&&typeof p.evc==="object")?p.evc:{}; return p.evc; };
       const pr=el("input",{class:"txt",value:c.pront||"",inputmode:"numeric",autocomplete:"off",placeholder:"nº do prontuário"});
@@ -9526,12 +9541,35 @@ function evoArqEditor(){
   }
   return wrap;
 }
+/* o cadastro gravado nesta internação é de OUTRA internação (pid diferente): aconteceu quando a trava do leito
+   real sobrescreveu o cadastro durante a edição de uma folha. As folhas estão certas; só a identificação foi trocada. */
+function evoIdTrocadoCard(int,salvar){
+  const p=int.id.pac||{}, c=p.evc||{};
+  const nome=el("input",{class:"txt",placeholder:"Nome completo do paciente desta internação"});
+  const nasc=el("input",{class:"txt",type:"date"}), nint=el("input",{class:"txt",inputmode:"numeric",placeholder:"5 dígitos"});
+  const adm=el("input",{class:"txt",type:"date",value:""}), plano=el("input",{class:"txt",placeholder:"Convênio"});
+  const ok=()=>{
+    const n=nome.value.replace(/\s+/g," ").trim(); if(!n){ alert("Preencha o nome do paciente."); return; }
+    if(!confirm(`Corrigir a identificação desta internação para “${n}”?\n\nAs folhas (evoluções, adendo, relatório) ficam como estão; só o cadastro é trocado.`)) return;
+    const vid=int.id.leito||"L1";
+    int.id.pac=Object.assign(defaultPac(vid),{pid:int.pid,nome:n,admissao:adm.value||"",plano:plano.value.trim(),evc:Object.assign({},nasc.value?{nasc:nasc.value}:{},nint.value.trim()?{nint:nint.value.trim()}:{},{upd:Date.now(),by:EVO.eu})});
+    logEv("identificado",{pid:int.pid,nome:n,leito:vid,det:"cadastro trocado por engano (era “"+(p.nome||"")+"”) corrigido"});
+    salvar(); toast("Identificação corrigida");
+  };
+  return el("div",{class:"card",style:"border-color:#d9534f"},el("h3",{style:"color:#a12622"},"⚠ Identificação trocada por engano"),
+    el("p",{style:"margin:0 0 8px"},`O cadastro gravado nesta internação encerrada é de outra internação (“${p.nome||"?"}”${c.nasc?", nasc. "+fmtDate(c.nasc,true):""}). As folhas e a linha do tempo são desta internação. Confira na `,el("b",{},"Linha do tempo")," de quem são e preencha a identificação certa. ",el("b",{},"Não junte com outra internação"),"."),
+    el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px"},
+      el("div",{style:"grid-column:1/-1"},el("label",{class:"lbl ev-req"},"Nome"),nome),
+      el("div",{},el("label",{class:"lbl"},"Nascimento"),nasc),el("div",{},el("label",{class:"lbl"},"Nº de internação"),nint),
+      el("div",{},el("label",{class:"lbl"},"Admissão na UTI"),adm),el("div",{},el("label",{class:"lbl"},"Convênio"),plano)),
+    el("div",{style:"margin-top:10px"},el("button",{class:"btn primary",type:"button",onclick:ok},"Corrigir identificação")));
+}
 /* ---- juntar duas internações encerradas (ex.: folhas “sem identificação” + a internação do paciente com nome) ----
    As folhas da origem passam para o destino; se a mesma folha existe nos dois, fica a impressa ou, se nenhuma, a com mais texto,
    e a outra continua no registro de origem para conferência. O destino é sempre o registro identificado. */
 function evoJuntarEncSugestoes(x){
   const sem=x.nome===EVO_SEM_ID, ref=x.admDoc||x.admissao||"", nn=x.nn||norm(x.nome||"");
-  return evoAltasTodas().filter(y=>{ if(y.pid===x.pid) return false;
+  return evoAltasTodas().filter(y=>{ if(y.pid===x.pid||y.trocado||x.trocado) return false;
     if(!sem&&y.nome!==EVO_SEM_ID) return (y.nn||norm(y.nome||""))===nn&&!!nn;
     const a=sem?x:y, b=sem?y:x, d=a.admDoc||a.admissao||"";          /* a = sem identificação, b = com nome */
     if(sem&&b.nome===EVO_SEM_ID) return false;
@@ -9799,7 +9837,7 @@ function evoDuplicados(id){
   const p=pacOf(id), c=evoC(id); if(!p.nome||!p.pid) return [];
   const adm=p.admissao||todayISO();
   const nn=norm(p.nome), ant=evoDiaAntes(adm,1);
-  return evoAltasTodas().filter(x=>x.pid!==p.pid&&x.alta&&!x.alta.viaLimpar&&x.alta.data&&x.alta.data>=adm&&(!x.admissao||x.admissao>=ant)
+  return evoAltasTodas().filter(x=>x.pid!==p.pid&&!x.trocado&&x.alta&&!x.alta.viaLimpar&&x.alta.data&&x.alta.data>=adm&&(!x.admissao||x.admissao>=ant)
     &&(x.leito===id||(x.nome!==EVO_SEM_ID&&(x.nn||norm(x.nome||""))===nn))&&(!c.nasc||!x.nasc||x.nasc===c.nasc));
 }
 function evoDupQuadro(id){
