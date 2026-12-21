@@ -3174,7 +3174,7 @@ async function logEnvia(){
 const LOG_NOMES={admissao:"Admissão",admissao_recusada:"Admissão recusada (leito já ocupado)",limpar:"Limpar leito (saída)",transferencia:"Transferência de leito",
   pid_alinhado:"Mesmo leito cadastrado em 2 computadores: cadastro unificado",trava_pid:"Trava: tentativa de trocar o paciente de um leito ocupado (bloqueada)",
   trava_nome:"Trava: nome do paciente apagado (não enviado)",saida_nao_confirmada:"Paciente sumiu do leito sem “Limpar leito”",saida_confirmada:"Saída confirmada pelo médico",
-  arquivado:"Internação levada ao arquivo",desarquivado:"Internação voltou do arquivo (paciente no leito)",juntado:"Registros juntados",identificado:"Registro sem identificação identificado",
+  arquivado:"Internação levada ao arquivo",arquivo_juntado:"Internação já estava no arquivo: cópias juntadas",desarquivado:"Internação voltou do arquivo (paciente no leito)",juntado:"Registros juntados",identificado:"Registro sem identificação identificado",
   rascunho_recuperado:"Texto não salvo recuperado deste computador",folha_apagada:"Folha apagada",descartado:"Registro descartado",
   restaurar_plantao:"Plantão restaurado",importar_backup:"Backup importado",conflito_resolvido:"Conflito entre computadores resolvido",versao_nova:"Sistema atualizado (versão nova)",saida_inatividade:"Saída automática por inatividade (1 hora sem uso)"};
 async function logModal(){
@@ -9021,13 +9021,45 @@ async function evoArqGrava(int,nAntigo){
   EVO.idx=(EVO.idx||[]).filter(x=>x.pid!==int.pid).concat([ix]);
   return n;
 }
+/* lê do servidor (não do índice local, que pode estar velho) a internação já arquivada com o mesmo pid e junta com a
+   local: folha que só existe no arquivo fica; a mesma folha nos dois fica a impressa ou, se nenhuma/ambas, a mais
+   recente (e, empatando, a com mais texto). Devolve o nº de pedaços antigos. Falha de leitura interrompe o arquivamento
+   (nada é apagado do servidor). */
+async function evoArqJuntaExistente(int){
+  const pid=int.pid, ix=await FB.arqGet("idx_"+pid); if(!ix) return 0;
+  const n=ix.n||1; let s="";
+  for(let i=0;i<n;i++){ const d=await FB.arqGet("int_"+pid+"_"+i); if(!d) throw new Error("pedaço do arquivo ausente"); s+=d.s; }
+  const ant=JSON.parse(s), ad=ant.docs||{}, tam=d=>JSON.stringify(d).length;
+  const melhor=(a,b)=>{ if(!!a.impresso!==!!b.impresso) return a.impresso?a:b;
+    if((a.upd||0)!==(b.upd||0)) return (a.upd||0)>(b.upd||0)?a:b; return tam(a)>=tam(b)?a:b; };
+  Object.keys(ad).forEach(k=>{ const v=ad[k]; if(!v) return; const l=int.docs[k]; int.docs[k]=l?melhor(l,v):v; });
+  const ai=ant.id||{}, li=int.id, ap=ai.pac||{}, lp=li.pac||(li.pac={});
+  if((!lp.nome||lp.nome===EVO_SEM_ID)&&ap.nome&&ap.nome!==EVO_SEM_ID){ li.pac=JSON.parse(JSON.stringify(ap)); delete li.semId; }
+  else { ["admissao","idade","plano"].forEach(f=>{ if(!String(lp[f]||"").trim()&&ap[f]) lp[f]=ap[f]; });
+    if(!(lp.problemas||[]).length&&Array.isArray(ap.problemas)&&ap.problemas.length) lp.problemas=ap.problemas.slice();
+    if(ap.evc){ lp.evc=lp.evc||{}; Object.keys(ap.evc).forEach(f=>{ if(ap.evc[f]&&!String(lp.evc[f]==null?"":lp.evc[f]).trim()) lp.evc[f]=ap.evc[f]; }); } }
+  if(!li.leito&&ai.leito) li.leito=ai.leito;
+  const aa=ai.alta||{}, la=li.alta||(li.alta={});
+  if(!evoMotivoTxt(la)&&evoMotivoTxt(aa)){ la.motivo=aa.motivo; la.outro=aa.outro||""; }
+  ["data","hora","viaLimpar","confirmada","confirmadoCom"].forEach(f=>{ if(!la[f]&&aa[f]) la[f]=aa[f]; });
+  if(evoSaidaConfirmada(aa)) delete la.naoConfirmada;
+  const bd=li.bed||(li.bed={}), ba=ai.bed||{};
+  ["atb","culturas","imagem"].forEach(f=>{ const a=Array.isArray(bd[f])?bd[f]:[], vis=new Set(a.map(z=>jsonEstavel(z)));
+    (ba[f]||[]).forEach(z=>{ if(!vis.has(jsonEstavel(z))) a.push(JSON.parse(JSON.stringify(z))); }); bd[f]=a; });
+  logEv("arquivo_juntado",{pid,nome:lp.nome||"",leito:li.leito||"",det:"já estava no arquivo ("+evoIntResumo(ad)+"); juntado com a cópia deste computador"});
+  return n;
+}
 EVO.arquivando={};
 async function evoArquivar(pid){
   if(!evoArqOk()||EVO.arquivando[pid]) return;
   const int=evoIntLocal(pid); if(!int) return;
   EVO.arquivando[pid]=true;
   try{
-    await evoArqGrava(int,0);
+    /* a internação pode já estar no arquivo (outro computador a levou antes e uma cópia antiga, às vezes só o
+       cadastro, voltou ao servidor por um rascunho recuperado). Antes isto regravava o arquivo só com o que havia
+       aqui e o adendo e as evoluções guardados se perdiam. Agora junta: nada do que já está no arquivo é apagado. */
+    const nAnt=await evoArqJuntaExistente(int);
+    await evoArqGrava(int,nAnt);
     const ks=[evoIdKey(pid),...Object.keys(int.docs)];
     for(const k of ks){ try{ await FB.remove(k); }catch(e){} delete EVO_DOCS[k]; delete synced[k]; delete versions[k]; }
     EVO.arqCache[pid]={pid,id:int.id,docs:int.docs,arquivada:true,n:(EVO.idx.find(x=>x.pid===pid)||{}).n||1};
