@@ -3174,7 +3174,7 @@ async function logEnvia(){
 const LOG_NOMES={admissao:"Admissão",admissao_recusada:"Admissão recusada (leito já ocupado)",limpar:"Limpar leito (saída)",transferencia:"Transferência de leito",
   pid_alinhado:"Mesmo leito cadastrado em 2 computadores: cadastro unificado",trava_pid:"Trava: tentativa de trocar o paciente de um leito ocupado (bloqueada)",
   trava_nome:"Trava: nome do paciente apagado (não enviado)",saida_nao_confirmada:"Paciente sumiu do leito sem “Limpar leito”",saida_confirmada:"Saída confirmada pelo médico",
-  arquivado:"Internação levada ao arquivo",arquivo_juntado:"Internação já estava no arquivo: cópias juntadas",desarquivado:"Internação voltou do arquivo (paciente no leito)",juntado:"Registros juntados",identificado:"Registro sem identificação identificado",
+  arquivado:"Internação levada ao arquivo",arquivo_juntado:"Internação já estava no arquivo: cópias juntadas",arquivo_menos_folhas:"⚠ Arquivo ia ficar com menos folhas (cópia anterior guardada)",arquivo_versao:"Cópia do arquivo guardada antes de apagar/juntar folhas",arquivo_restaurado:"Folhas juntadas de volta de uma cópia guardada",desarquivado:"Internação voltou do arquivo (paciente no leito)",juntado:"Registros juntados",identificado:"Registro sem identificação identificado",
   rascunho_recuperado:"Texto não salvo recuperado deste computador",folha_apagada:"Folha apagada",descartado:"Registro descartado",
   restaurar_plantao:"Plantão restaurado",importar_backup:"Backup importado",conflito_resolvido:"Conflito entre computadores resolvido",versao_nova:"Sistema atualizado (versão nova)",saida_inatividade:"Saída automática por inatividade (1 hora sem uso)"};
 async function logModal(){
@@ -8983,8 +8983,7 @@ function evoDesarquivaPresentes(presentes){
         let k=0;
         Object.keys(int.docs||{}).forEach(n=>{ if(!EVO_DOCS[n]&&int.docs[n]){ EVO_DOCS[n]=int.docs[n]; k++; } });
         save(); const ok=await gravaJa(15000); if(!ok) return;      /* só apaga do arquivo depois que as folhas voltaram ao servidor */
-        for(let i=0;i<(ix.n||1);i++){ try{ await FB.arqDel("int_"+pid+"_"+i); }catch(e){} }
-        await FB.arqDel("idx_"+pid);
+        await evoArqApagaTudo(pid,ix);
         EVO.idx=(EVO.idx||[]).filter(x=>x.pid!==pid); delete EVO.arqCache[pid];
         if(k) toast("Folhas de um paciente internado voltaram do arquivo ("+k+")");
         logEv("desarquivado",{pid,nome:ix.nome||"",leito:ix.leito||"",det:k+" folha(s)"});
@@ -9013,13 +9012,80 @@ function evoIdxDe(int){
     admDoc:((int.docs["evo:"+int.pid+":adm"]||{}).dataHora||"").slice(0,10),
     alta:{data:a.data||"",motivo:a.motivo||"",outro:a.outro||"",...(a.viaLimpar?{viaLimpar:true}:{}),...(a.confirmada?{confirmada:true}:{}),...(a.naoConfirmada?{naoConfirmada:true}:{})},rel:!!int.docs[evoRelKey(int.pid)],resumo:evoIntResumo(int.docs),ts:Date.now(),by:EVO.eu};
 }
-async function evoArqGrava(int,nAntigo){
+/* nº de folhas guardadas (adendo, evoluções, intercorrências, relatório…), sem contar as excluídas */
+function evoArqNFolhas(docs){ return Object.values(docs||{}).filter(d=>d&&typeof d==="object"&&!d.excluida).length; }
+const EVO_VER_MAX=5, EVO_VER_DIAS=90;
+/* Proteção do arquivo: antes de gravar uma versão com MENOS folhas do que a que está no servidor, a versão do
+   servidor é copiada inteira para "ver_<pid>_<ts>_<i>" e listada no índice (vers). Nada some sem cópia; a cópia
+   pode ser juntada de volta em “Dados da saída”. opt.proposital (apagar folha, juntar registros): guarda a cópia,
+   mas sem o alerta. */
+async function evoArqGrava(int,nAntigo,opt){
+  opt=opt||{};
+  const pid=int.pid, ixAnt=await FB.arqGet("idx_"+pid);
+  let vers=(ixAnt&&Array.isArray(ixAnt.vers))?ixAnt.vers.slice():[];
+  const nfNovo=evoArqNFolhas(int.docs);
+  if(ixAnt){
+    const nA=ixAnt.n||1; let nfAnt=typeof ixAnt.nf==="number"?ixAnt.nf:null, sAnt=null;
+    const leAnt=async()=>{ let s=""; for(let i=0;i<nA;i++){ const d=await FB.arqGet("int_"+pid+"_"+i); if(!d) throw new Error("pedaço do arquivo ausente"); s+=d.s; } return s; };
+    if(nfAnt===null){ sAnt=await leAnt(); nfAnt=evoArqNFolhas((JSON.parse(sAnt).docs)||{}); }   /* índice antigo, sem a contagem */
+    if(nfNovo<nfAnt){
+      if(sAnt===null) sAnt=await leAnt();
+      const ts=Date.now(), nv=Math.max(1,Math.ceil(sAnt.length/EVO_ARQ_PEDACO));
+      for(let i=0;i<nv;i++) await FB.arqSet("ver_"+pid+"_"+ts+"_"+i,{tipo:"ver",pid,ts,i,n:nv,s:sAnt.slice(i*EVO_ARQ_PEDACO,(i+1)*EVO_ARQ_PEDACO)});
+      vers.push({ts,n:nv,nf:nfAnt,resumo:ixAnt.resumo||"",by:EVO.eu||"",para:nfNovo});
+      logEv(opt.proposital?"arquivo_versao":"arquivo_menos_folhas",{pid,nome:ixAnt.nome||"",leito:ixAnt.leito||"",
+        det:"tinha "+nfAnt+" folha(s) ("+(ixAnt.resumo||"")+"), ficou com "+nfNovo+" ("+evoIntResumo(int.docs)+") · cópia anterior guardada"});
+      if(!opt.proposital) setTimeout(()=>alert(`Atenção: o arquivo da internação de ${ixAnt.nome||"um paciente"} ia ficar com MENOS folhas (tinha ${nfAnt}, ficaria com ${nfNovo}).\n\nA versão anterior foi guardada e nada foi perdido. Para conferir ou juntar de volta, abra o prontuário em “Prontuários anteriores” → aba “Dados da saída” → “Versões anteriores guardadas”.`),300);
+    }
+  }
+  const lim=Date.now()-EVO_VER_DIAS*86400000, fora=vers.filter((v,i)=>v.ts<lim||i<vers.length-EVO_VER_MAX);
+  for(const v of fora) await evoArqVerApaga(pid,v);
+  vers=vers.filter(v=>!fora.includes(v));
   const s=JSON.stringify({id:int.id,docs:int.docs}), n=Math.max(1,Math.ceil(s.length/EVO_ARQ_PEDACO));
-  for(let i=0;i<n;i++) await FB.arqSet("int_"+int.pid+"_"+i,{tipo:"int",pid:int.pid,i,n,s:s.slice(i*EVO_ARQ_PEDACO,(i+1)*EVO_ARQ_PEDACO)});
-  const ix=Object.assign(evoIdxDe(int),{n}); await FB.arqSet("idx_"+int.pid,ix);
+  for(let i=0;i<n;i++) await FB.arqSet("int_"+pid+"_"+i,{tipo:"int",pid,i,n,s:s.slice(i*EVO_ARQ_PEDACO,(i+1)*EVO_ARQ_PEDACO)});
+  const ix=Object.assign(evoIdxDe(int),{n,nf:nfNovo},vers.length?{vers}:{}); await FB.arqSet("idx_"+int.pid,ix);
   for(let i=n;i<(nAntigo||0);i++){ try{ await FB.arqDel("int_"+int.pid+"_"+i); }catch(e){} }
   EVO.idx=(EVO.idx||[]).filter(x=>x.pid!==int.pid).concat([ix]);
   return n;
+}
+async function evoArqVerApaga(pid,v){ for(let i=0;i<(v.n||1);i++){ try{ await FB.arqDel("ver_"+pid+"_"+v.ts+"_"+i); }catch(e){} } }
+/* apaga do arquivo a internação inteira (pedaços, cópias guardadas e índice) */
+async function evoArqApagaTudo(pid,ix){
+  ix=ix||{}; for(let i=0;i<(ix.n||1);i++){ try{ await FB.arqDel("int_"+pid+"_"+i); }catch(e){} }
+  for(const v of (Array.isArray(ix.vers)?ix.vers:[])) await evoArqVerApaga(pid,v);
+  await FB.arqDel("idx_"+pid);
+}
+async function evoArqVerCarrega(pid,v){
+  let s=""; for(let i=0;i<(v.n||1);i++){ const d=await FB.arqGet("ver_"+pid+"_"+v.ts+"_"+i); if(!d) throw new Error("pedaço da cópia ausente"); s+=d.s; }
+  return JSON.parse(s);
+}
+/* junta uma cópia guardada à internação: volta o que falta; a mesma folha nos dois fica a melhor (como no arquivamento) */
+async function evoArqVerJunta(int,v){
+  if(!confirm(`Juntar a versão guardada em ${new Date(v.ts).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})} (${v.resumo||v.nf+" folha(s)"}) a esta internação?\n\nAs folhas que faltam voltam; nenhuma folha atual é apagada.`)) return;
+  let o; try{ o=await evoArqVerCarrega(int.pid,v); }catch(e){ alert("Não foi possível abrir a cópia guardada agora. Verifique a internet e tente de novo."); return; }
+  const tam=d=>JSON.stringify(d).length, melhor=(a,b)=>{ if(!!a.impresso!==!!b.impresso) return a.impresso?a:b;
+    if((a.upd||0)!==(b.upd||0)) return (a.upd||0)>(b.upd||0)?a:b; return tam(a)>=tam(b)?a:b; };
+  let k=0; Object.keys(o.docs||{}).forEach(n=>{ const d=o.docs[n]; if(!d) return; const a=int.docs[n]; const m=a?melhor(a,d):d; if(m!==a){ int.docs[n]=m; k++; } });
+  const pa=(o.id&&o.id.pac)||{}, pi=int.id.pac||(int.id.pac={});
+  if((!pi.nome||pi.nome===EVO_SEM_ID)&&pa.nome&&pa.nome!==EVO_SEM_ID) int.id.pac=JSON.parse(JSON.stringify(pa));
+  try{
+    if(int.arquivada){ clearTimeout(evoArqTimer); int.n=await evoArqGrava(int,int.n,{proposital:true}); }
+    else { Object.keys(int.docs).forEach(n=>{ EVO_DOCS[n]=int.docs[n]; }); save(); if(!await gravaJa(15000)) throw new Error("sem conexão"); }
+  }catch(e){ alert("Não foi possível gravar agora. Tente de novo quando aparecer “Sincronizado”."); return; }
+  logEv("arquivo_restaurado",{pid:int.pid,nome:(int.id.pac||{}).nome||"",leito:int.id.leito||"",det:k+" folha(s) da cópia de "+new Date(v.ts).toLocaleString("pt-BR")});
+  toast(k?`${k} folha${k>1?"s":""} voltaram da cópia guardada`:"Nada a juntar: a internação já tem tudo o que estava na cópia");
+  EVO.arqTab="tl"; evoTopo(); renderEvo();
+}
+/* cartão em “Dados da saída”: cópias guardadas antes de o arquivo ficar com menos folhas */
+function evoArqVersCard(int){
+  const ix=(EVO.idx||[]).find(x=>x.pid===int.pid), L=(ix&&Array.isArray(ix.vers))?ix.vers.slice().reverse():[];
+  if(!L.length) return null;
+  const f=ts=>new Date(ts).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  return el("div",{class:"card",style:"border-color:#d9534f"},el("h3",{},"Versões anteriores guardadas"),
+    el("p",{class:"hint",style:"margin:0 0 8px"},"O arquivo desta internação já ficou com menos folhas do que tinha. A versão de antes foi guardada (por "+EVO_VER_DIAS+" dias). “Juntar” traz de volta as folhas que faltam, sem apagar nenhuma das atuais."),
+    ...L.map(v=>el("div",{class:"ev-tl-it",style:"grid-template-columns:minmax(0,1fr) auto"},
+      el("div",{class:"c"},el("b",{},f(v.ts)),el("div",{class:"s"},`tinha ${v.nf} folha(s): ${v.resumo||"—"} · ficou com ${v.para} · ${evoQuem(v.by)}`)),
+      el("div",{class:"a"},el("button",{class:"btn small primary",type:"button",onclick:()=>evoArqVerJunta(int,v)},"Juntar de volta")))));
 }
 /* lê do servidor (não do índice local, que pode estar velho) a internação já arquivada com o mesmo pid e junta com a
    local: folha que só existe no arquivo fica; a mesma folha nos dois fica a impressa ou, se nenhuma/ambas, a mais
@@ -9076,7 +9142,7 @@ async function evoIdxCarrega(){
     EVO.idx=[];
     for(const x of L){
       const dt=x.alta&&x.alta.data?new Date(x.alta.data+"T12:00").getTime():x.ts;
-      if(dt<lim){ for(let i=0;i<(x.n||1);i++){ try{ await FB.arqDel("int_"+x.pid+"_"+i); }catch(e){} } try{ await FB.arqDel("idx_"+x.pid); }catch(e){} continue; }   /* 1 ano: apaga */
+      if(dt<lim){ try{ await evoArqApagaTudo(x.pid,x); }catch(e){} continue; }   /* 1 ano: apaga */
       EVO.idx.push(x);
     }
     EVO.idxLido=Date.now();
@@ -9134,7 +9200,7 @@ async function evoDescartar(x){
     const ks=Object.keys(EVO_DOCS).filter(k=>k.startsWith("evo:"+x.pid+":"));
     for(const k of ks){ try{ await FB.remove(k); }catch(e){} delete EVO_DOCS[k]; delete synced[k]; delete versions[k]; }
     const ix=(EVO.idx||[]).find(y=>y.pid===x.pid);
-    if(ix&&evoArqOk()){ for(let i=0;i<(ix.n||1);i++){ try{ await FB.arqDel("int_"+x.pid+"_"+i); }catch(e){} } await FB.arqDel("idx_"+x.pid); }
+    if(ix&&evoArqOk()) await evoArqApagaTudo(x.pid,ix);
     EVO.idx=(EVO.idx||[]).filter(y=>y.pid!==x.pid); delete EVO.arqCache[x.pid];
     if(EVO.arq===x.pid) EVO.arq=null;
     logEv("descartado",{pid:x.pid,nome:x.nome,leito:x.leito||"",det:x.resumo||""});
@@ -9154,7 +9220,7 @@ async function evoFolhaApagar(pid,k,tipo){
   await null;   /* sai do contexto da internação encerrada (evoArqCtx) antes de mexer nas folhas */
   const arq=!EVO_DOCS[evoIdKey(pid)]&&EVO.arqCache[pid]&&EVO.arqCache[pid].arquivada?EVO.arqCache[pid]:null;
   try{
-    if(arq){ if(!evoArqOk()) throw new Error("arquivo indisponível"); clearTimeout(evoArqTimer); delete arq.docs[k]; arq.n=await evoArqGrava(arq,arq.n); }
+    if(arq){ if(!evoArqOk()) throw new Error("arquivo indisponível"); clearTimeout(evoArqTimer); delete arq.docs[k]; arq.n=await evoArqGrava(arq,arq.n,{proposital:true}); }
     else{ await FB.remove(k); delete EVO_DOCS[k]; delete synced[k]; delete versions[k]; delete pending[k]; }
   }catch(e){ console.warn("Apagar folha:",e); toast("Não foi possível apagar agora. Verifique a internet e tente de novo."); return; }
   if(EVO.evoKey===k) EVO.evoKey="";
@@ -9437,6 +9503,7 @@ function evoArqEditor(){
         el("div",{},el("label",{class:"lbl ev-req"},"Motivo"),mot,a.motivo==="Outro"?el("div",{style:"margin-top:6px"},outro):null)),
       el("p",{class:"hint",style:"margin:10px 0 0"},!a.detectada?"":a.viaLimpar?`Informada no “Limpar leito” por ${evoQuem(a.por)} em ${new Date(a.detectada).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}`+(a.confirmadoCom?` · saída confirmada pela enfermagem com ${a.confirmadoCom}`:"")+".":naoConf?"Data provisória: o dia em que o paciente deixou de aparecer no leito.":`Saída registrada automaticamente em ${new Date(a.detectada).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}, quando o leito foi encontrado limpo. Confira a data.`)));
     if(p.nome===EVO_SEM_ID) wrap.append(evoSemIdIdentifica(int,salvar));
+    const vc=evoArqVersCard(int); if(vc) wrap.append(vc);
     wrap.append(evoJuntarEncCard(int));
     if(p.nome!==EVO_SEM_ID){   /* nº de internação e prontuário: podem ser corrigidos depois da alta */
       const ce=()=>{ p.evc=(p.evc&&typeof p.evc==="object")?p.evc:{}; return p.evc; };
@@ -9529,9 +9596,9 @@ async function evoJuntarEnc(pidA,pidB){
   }catch(e){ console.warn("Juntar internações:",e); alert("Não foi possível gravar a junção agora (sem internet?). Nada foi apagado do outro registro. Tente de novo quando aparecer “Sincronizado”."); renderEvo(); return; }
   try{
     if(ficou.length){                          /* sobra só o que não foi trocado, para conferência */
-      if(S.arquivada){ movidas.forEach(n=>delete S.docs[n]); S.n=await evoArqGrava(S,S.n); }
+      if(S.arquivada){ movidas.forEach(n=>delete S.docs[n]); S.n=await evoArqGrava(S,S.n,{proposital:true}); }
       else for(const n of movidas){ await FB.remove(n); delete EVO_DOCS[n]; delete synced[n]; delete versions[n]; delete pending[n]; }
-    } else if(S.arquivada){ for(let i=0;i<(S.n||1);i++){ try{ await FB.arqDel("int_"+de+"_"+i); }catch(e){} } await FB.arqDel("idx_"+de); EVO.idx=(EVO.idx||[]).filter(y=>y.pid!==de); delete EVO.arqCache[de]; }
+    } else if(S.arquivada){ await evoArqApagaTudo(de,Object.assign({},(EVO.idx||[]).find(y=>y.pid===de),{n:S.n||1})); EVO.idx=(EVO.idx||[]).filter(y=>y.pid!==de); delete EVO.arqCache[de]; }
     else for(const n of Object.keys(EVO_DOCS).filter(n=>n.startsWith(pre))){ await FB.remove(n); delete EVO_DOCS[n]; delete synced[n]; delete versions[n]; delete pending[n]; }
   }catch(e){ console.warn("Juntar internações (origem):",e); alert("As folhas foram juntadas, mas o outro registro não pôde ser apagado agora. Ele pode ser descartado depois."); }
   logEv("juntado",{pid:para,nome:pd.nome||"",leito:D.id.leito||"",det:"internação encerrada "+de+" → "+para+" · "+movidas.length+" folha(s)"+(ficou.length?" · "+ficou.length+" ficou(aram) no outro":"")});
@@ -9775,7 +9842,7 @@ async function evoJuntarDup(id,x){
     if(ficou.length){                       /* folha que não foi trocada: o outro registro fica, só com ela (nada se perde) */
       if(!int.arquivada) for(const n of Object.keys(EVO_DOCS).filter(n=>n.startsWith(pre)&&!ficou.includes(n)&&!n.endsWith(":id"))){ await FB.remove(n); delete EVO_DOCS[n]; delete synced[n]; delete versions[n]; delete pending[n]; }
     }
-    else if(int.arquivada){ for(let i=0;i<(int.n||1);i++){ try{ await FB.arqDel("int_"+de+"_"+i); }catch(e){} } await FB.arqDel("idx_"+de); EVO.idx=(EVO.idx||[]).filter(y=>y.pid!==de); delete EVO.arqCache[de]; }
+    else if(int.arquivada){ await evoArqApagaTudo(de,Object.assign({},(EVO.idx||[]).find(y=>y.pid===de),{n:int.n||1})); EVO.idx=(EVO.idx||[]).filter(y=>y.pid!==de); delete EVO.arqCache[de]; }
     else for(const n of Object.keys(EVO_DOCS).filter(n=>n.startsWith(pre))){ await FB.remove(n); delete EVO_DOCS[n]; delete synced[n]; delete versions[n]; delete pending[n]; }
   }catch(e){ console.warn("Juntar registro:",e); alert("As folhas foram juntadas, mas o outro registro não pôde ser apagado agora. Ele pode ser descartado depois."); }
   if(EVO.arq===de&&!ficou.length) EVO.arq=null;
