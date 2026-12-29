@@ -6464,19 +6464,22 @@ function evoAdmitir(id0){
   const novoPl=()=>picker({key:"plano",single:true,placeholder:"Escolher ou digitar o convênio",get:()=>plano,set:v=>{ plano=v||""; }});
   let pl=novoPl();
   const err=el("p",{class:"ev-warn"}), ra=el("div");
-  const pinta=()=>{ ra.innerHTML=""; const L=evoReadmissoes(nome.value,"",null).slice(0,5);
+  const evoRefAdm=()=>dIso?dIso+"T"+(/^\d{2}:\d{2}$/.test(dHora||"")?dHora:"00:00"):"";
+  const recente=x=>{ const h=evoHorasSaida(x,evoRefAdm()); return h!=null&&h<=EVO_RETOMA_H; };
+  const pinta=()=>{ ra.innerHTML=""; const R=evoSaidasRecentes(nome.value,"",null,evoRefAdm()), vz=!nome.value.trim();
+    const L=R.concat(evoReadmissoes(nome.value,"",null).filter(x=>!R.some(y=>y.pid===x.pid))).slice(0,vz?8:5);
     if(esc&&!L.some(x=>x.pid===esc.pid)) esc=null;
     if(!L.length) return;
     ra.append(el("div",{class:"ev-sign",style:"background:#fff6d6;border-color:#e6c25a;margin-top:8px;font-size:13.5px"},
-      el("b",{},"Já esteve na UTI"),el("span",{class:"hint",style:"margin:0 0 0 6px"},"— clique na internação se for o mesmo paciente:"),
+      el("b",{},vz?"Saídas das últimas "+EVO_RETOMA_H+" horas":"Já esteve na UTI"),el("span",{class:"hint",style:"margin:0 0 0 6px"},vz?"— se for um destes pacientes, clique:":"— clique na internação se for o mesmo paciente:"),
       el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:8px"},L.map(x=>{ const on=esc&&esc.pid===x.pid;
         return el("button",{type:"button",class:"btn",style:"text-align:left;justify-content:flex-start;font-size:13.5px;"+(on?"background:var(--accent);color:#fff;border-color:var(--accent)":"background:#fff"),onclick:async()=>{
           if(on){ esc=null; pinta(); return; }
           esc=x; nome.value=x.nome; pinta();
           try{ const int=await evoIntCarrega(x.pid), pp=int&&int.id&&int.id.pac&&int.id.pac.plano; if(pp&&!plano.trim()&&esc===x){ plano=pp; const n=novoPl(); pl.replaceWith(n); pl=n; } }catch(e){}
         }},(on?"✓ ":"")+evoAltaRot(x)); })),
-      el("div",{class:"hint",style:"margin:8px 0 0"},esc?"Mesmo paciente: entra com o nome e o convênio da internação anterior e, ao abrir o adendo, já aparece a lista para puxar os dados anteriores (cadastro, história pregressa, medicações, hábitos e antecedentes).":"Se for outra pessoa com o mesmo nome, é só continuar sem clicar."))); };
-  nome.addEventListener("input",pinta);
+      el("div",{class:"hint",style:"margin:8px 0 0"},esc&&recente(esc)?"Saída há menos de "+EVO_RETOMA_H+" horas: depois de admitir, dá para retomar a mesma internação (volta tudo, inclusive adendo e evoluções) ou, se for outra internação, puxar só cadastro e história.":esc?"Mesmo paciente: entra com o nome e o convênio da internação anterior e, ao abrir o adendo, já aparece a lista para puxar os dados anteriores (cadastro, história pregressa, medicações, hábitos e antecedentes).":vz?"Se não for nenhum deles, é só digitar o nome.":"Se for outra pessoa com o mesmo nome, é só continuar sem clicar."))); };
+  nome.addEventListener("input",pinta); pinta();
   const b0=id0?SV.med.beds.find(x=>x.id===id0):null;
   const body=el("div",{},el("p",{class:"hint"},b0?`O paciente entra no ${bedLabel(b0)} e aparece também nos passômetros médico e de enfermagem.`:"O paciente aparece também nos passômetros médico e de enfermagem."),
     sLeito?el("div",{style:"margin-bottom:10px"},el("label",{class:"lbl ev-req"},"Leito"),sLeito):null,
@@ -6502,7 +6505,7 @@ function evoAdmitir(id0){
         logEv("admissao",Object.assign(pacResumo(id),{det:"pela Evolução"+(esc?" · reinternação":"")}));
         fecha(); EVO.sel=id; EVO.tab="adm"; renderEvo(); toast("Paciente admitido no "+bedLabel(b));
         gravaJa(8000);
-        if(esc){ const x=esc; setTimeout(()=>evoReadmJanela(id,x),300); }
+        if(esc){ const x=esc; setTimeout(()=>{ if(evoRetomaveis(id).some(y=>y.pid===x.pid)) evoRetomarJanela(id,x); else evoReadmJanela(id,x); },300); }
       }},"Admitir e abrir o adendo")));
   const fecha=openModal(b0?"Admitir paciente — "+bedLabel(b0):"Admitir paciente",body); setTimeout(()=>(sLeito||nome).focus(),50);
 }
@@ -9021,7 +9024,7 @@ function evoIdxDe(int){
   const p=int.id.pac||{}, c=p.evc||{}, a=int.id.alta||{};
   return {tipo:"idx",pid:int.pid,nome:p.nome||"",nn:norm(p.nome||""),nasc:c.nasc||"",nint:c.nint||"",pront:c.pront||"",sexo:c.sexo||"",leito:int.id.leito||"",admissao:p.admissao||"",
     admDoc:((int.docs["evo:"+int.pid+":adm"]||{}).dataHora||"").slice(0,10),
-    alta:{data:a.data||"",motivo:a.motivo||"",outro:a.outro||"",...(a.viaLimpar?{viaLimpar:true}:{}),...(a.confirmada?{confirmada:true}:{}),...(a.naoConfirmada?{naoConfirmada:true}:{})},rel:!!int.docs[evoRelKey(int.pid)],resumo:evoIntResumo(int.docs),ts:Date.now(),by:EVO.eu,...(p.pid&&p.pid!==int.pid?{trocado:true}:{})};
+    alta:{data:a.data||"",...(a.hora?{hora:a.hora}:{}),motivo:a.motivo||"",outro:a.outro||"",...(a.viaLimpar?{viaLimpar:true}:{}),...(a.confirmada?{confirmada:true}:{}),...(a.naoConfirmada?{naoConfirmada:true}:{})},rel:!!int.docs[evoRelKey(int.pid)],resumo:evoIntResumo(int.docs),ts:Date.now(),by:EVO.eu,...(p.pid&&p.pid!==int.pid?{trocado:true}:{})};
 }
 /* nº de folhas guardadas (adendo, evoluções, intercorrências, relatório…), sem contar as excluídas */
 function evoArqNFolhas(docs){ return Object.values(docs||{}).filter(d=>d&&typeof d==="object"&&!d.excluida).length; }
@@ -9777,7 +9780,11 @@ function pasReadmLinha(b){
   const box=el("div");
   box.pinta=()=>{ box.innerHTML=""; if(!EVO.on||!String(b.nome||"").trim()) return;
     const p=pacOf(b.id), c=(p.evc&&typeof p.evc==="object")?p.evc:{};
-    const L=evoReadmissoes(b.nome,c.nasc||"",p.pid||null); if(!L.length) return;
+    const L=evoReadmissoes(b.nome,c.nasc||"",p.pid||null), rt=evoRetomaveis(b.id)[0];
+    if(rt&&view==="med") box.append(el("div",{class:"ev-sign",style:"background:#fff1df;border-color:#e08a2e;margin-top:10px;font-size:14px"},
+      el("b",{},"Saída recente da UTI: "),evoAltaRot(rt)+". Se for a mesma internação, os dados podem ser trazidos de volta.",
+      el("div",{style:"margin-top:8px"},el("button",{class:"btn small primary",type:"button",onclick:()=>{ EVO.sel=b.id; EVO.arq=null; EVO.tab="adm"; showView("evo"); }},"Abrir o adendo para retomar"))));
+    if(!L.length) return;
     const per=x=>`${x.admissao?fmtDate(x.admissao,true):"?"} a ${x.alta&&x.alta.data?fmtDate(x.alta.data,true):"?"}${evoMotivoTxt(x.alta)?" · "+evoMotivoTxt(x.alta):""}`;
     box.append(el("div",{class:"ev-sign",style:"background:#fff6d6;border-color:#e6c25a;margin-top:10px;font-size:14px"},
       el("b",{},`Já esteve na UTI (${L.length}): `),L.slice(0,5).map(per).join("  |  ")+(L.length>5?" …":""),
@@ -9832,7 +9839,7 @@ function evoReadmVerAdendo(int){
 /* quadro de reinternação no topo do adendo */
 function evoReadmQuadro(id){
   const p=pacOf(id), c=evoC(id); if(!p.nome) return null;
-  const dup=evoDupQuadro(id); if(dup) return dup;
+  const dup=evoDupQuadro(id)||evoRetomarQuadro(id); if(dup) return dup;
   const L=evoReadmissoes(p.nome,c.nasc,p.pid); if(!L.length) return null;
   const d=evoAdmDoc(id,false), x=(d&&d.readmDe&&L.find(y=>y.pid===d.readmDe))||L[0], feito=d&&d.readmCopiado===x.pid;
   return el("div",{class:"ev-sign",style:"background:#fff6d6;border-color:#e6c25a;margin-bottom:12px"},
@@ -9847,7 +9854,7 @@ function evoReadmQuadro(id){
 /* aviso de readmissão no cadastro */
 function evoReadmAviso(id){
   const p=pacOf(id), c=evoC(id); if(!p.nome) return null;
-  const dup=evoDupQuadro(id); if(dup) return dup;
+  const dup=evoDupQuadro(id)||evoRetomarQuadro(id); if(dup) return dup;
   const L=evoReadmissoes(p.nome,c.nasc,p.pid); if(!L.length) return null;
   const x=L[0];
   return el("div",{class:"ev-sign",style:"background:#fff6d6;border-color:#e6c25a;margin-bottom:12px"},
@@ -9856,6 +9863,160 @@ function evoReadmAviso(id){
       el("button",{class:"btn small",type:"button",onclick:()=>{ EVO.sel=null; EVO.arq=x.pid; EVO.arqTab="tl"; EVO.arqEd=null; evoTopo(); renderEvo(); }},"Ver internação anterior"),
       el("button",{class:"btn small",type:"button",onclick:()=>evoReadmJanela(id,x)},"Puxar dados anteriores")),
     el("div",{class:"hint",style:"margin:6px 0 0"},"Nada é trazido automaticamente. HDA, exame físico, CID e conduta não são copiados."));
+}
+/* ============ Retomar a internação (saída de até 72 h) ============
+   Caso: a internação foi encerrada por engano no “Limpar leito” e o paciente foi admitido de novo. Diferente de “Puxar dados
+   anteriores” (reinternação verdadeira: só cadastro e história pregressa), aqui é a MESMA internação e volta tudo: adendo
+   inteiro, evoluções, intercorrências, relatório, cadastro, problemas, dispositivos, antibióticos, culturas, imagem e laboratório.
+   Nada é feito sozinho. O que já foi preenchido no cadastro novo é mantido; folha que não puder passar fica no registro da saída. */
+const EVO_RETOMA_H=72;
+/* horas entre a saída e a referência (a admissão atual; sem ela, agora). Negativo: saída depois da admissão informada */
+function evoHorasSaida(x,ref){
+  const a=x&&x.alta; if(!a||!/^\d{4}-\d{2}-\d{2}$/.test(a.data||"")) return null;
+  const t=Date.parse(a.data+"T"+(/^\d{2}:\d{2}$/.test(a.hora||"")?a.hora:"23:59")+":00"), r=Date.parse((ref||evoAgoraLocal())+":00");
+  return isNaN(t)||isNaN(r)?null:(r-t)/3600000;
+}
+/* mesmo primeiro nome e todas as palavras do nome mais curto dentro do mais longo (ex.: “Maria Silva” e “Maria da Silva”) */
+function evoNomeParecido(a,b){
+  const w=s=>norm(String(s||"")).split(" ").filter(p=>p.length>2), A=w(a), B=w(b); if(A.length<2||B.length<2||A[0]!==B[0]) return false;
+  const [c,l]=A.length<=B.length?[A,B]:[B,A]; return c.every(p=>l.includes(p));
+}
+/* saídas de até 72 h antes de "ref"; com nome, só as de mesmo nome ou de nome parecido */
+function evoSaidasRecentes(nome,nasc,pidAtual,ref){
+  const nn=norm(String(nome||""));
+  return evoAltasTodas().filter(x=>{
+    if(x.pid===pidAtual||x.trocado||x.nome===EVO_SEM_ID||(nasc&&x.nasc&&nasc!==x.nasc)) return false;
+    const h=evoHorasSaida(x,ref); if(h==null||h>EVO_RETOMA_H) return false;
+    return !nn||(x.nn||norm(x.nome||""))===nn||(h>=-EVO_RETOMA_H&&evoNomeParecido(nome,x.nome));
+  });
+}
+function evoRetomaveis(id){
+  const p=pacOf(id), c=(p.evc&&typeof p.evc==="object")?p.evc:{}; if(EVO_CTX||!p.pid||!String(p.nome||"").trim()) return [];
+  const d=EVO_DOCS[evoAdmPart(id)], feito=d&&d.retomada&&d.retomada.pid;
+  return evoSaidasRecentes(p.nome,c.nasc||"",p.pid,p.admissao?p.admissao+"T00:00":"").filter(x=>x.pid!==feito);
+}
+/* seções do adendo; a que ainda está como numa folha nova conta como não preenchida */
+const EVO_ADM_SEC=["procedencia","procedOutro","queixa","hda","cir","hpp","hppOutros","meds","social","familiares","sv","ex","escores","cid","conduta","diarista"];
+function evoPoda(v){
+  if(Array.isArray(v)){ const a=v.map(evoPoda).filter(x=>x!==undefined); return a.length?a:undefined; }
+  if(v&&typeof v==="object"){ const o={}; Object.keys(v).forEach(k=>{ const x=evoPoda(v[k]); if(x!==undefined) o[k]=x; }); return Object.keys(o).length?o:undefined; }
+  return v===""||v==null||v===false?undefined:v;
+}
+function evoAdmPreenchidas(id,d){ const n=evoAdmNovo(id), s=v=>jsonEstavel(evoPoda(v)); return EVO_ADM_SEC.filter(k=>s(d[k])!==s(n[k])); }
+function evoCopiaJ(v){ return JSON.parse(JSON.stringify(v)); }
+function evoFolhaIgual(a,b){ const f=d=>{ const o=Object.assign({},d); ["pid","leito","upd","retomada"].forEach(k=>delete o[k]); return jsonEstavel(evoPoda(o)); }; return f(a)===f(b); }
+function evoLabespTem(l){ return !!(l&&(l.on||(l.exames||[]).length)); }
+function evoDispTem(p){ const d=p.disp||{}; return DEVS.some(([k])=>{ const v=d[k]; return v&&typeof v==="object"?!!v.on:!!v; })||!!(d.prec&&d.prec.on)||(d.outros||[]).length>0; }
+/* registros do Controle de culturas criados na saída que está sendo desfeita */
+function evoCulDaSaida(int){
+  const q=int.id.pac||{}, a=int.id.alta||{}, nn=norm(q.nome||"");
+  return nn?SHARED.cul.filter(r=>norm(r.nome||"")===nn&&(r.admissao||"")===(q.admissao||"")&&r.alta===a.data):[];
+}
+/* culturas da internação, com os resultados que tenham sido lançados no Controle de culturas depois da saída */
+function evoCulRetoma(int){
+  const out=evoCopiaJ((int.id.bed||{}).culturas||[]), ch=c=>[c.data||"",norm(c.sitio||"")].join("|");
+  evoCulDaSaida(int).forEach(r=>{ const usado=new Set();
+    culValidas(r.culturas).forEach(c=>{ const i=out.findIndex((y,j)=>!usado.has(j)&&ch(y)===ch(c)); if(i>=0){ out[i]=evoCopiaJ(c); usado.add(i); } else { out.push(evoCopiaJ(c)); usado.add(out.length-1); } }); });
+  return out;
+}
+/* passa a internação encerrada "int" para o paciente do leito. dataAnt: vale a admissão anterior (senão, a nova) */
+async function evoRetomar(id,int,dataAnt){
+  const p=pacOf(id), b=SV.med.beds.find(x=>x.id===id), de=int.pid, para=p.pid; if(!b||!para||!de||de===para||EVO_CTX) return false;
+  const q=int.id.pac||{}, pre="evo:"+de+":", movidas=[], ficou=[];
+  Object.keys(int.docs||{}).forEach(n=>{
+    const d=int.docs[n]; if(!d||typeof d!=="object"||!n.startsWith(pre)||n.endsWith(":id")) return;
+    const nk="evo:"+para+":"+n.slice(pre.length), at=EVO_DOCS[nk], passa=v=>Object.assign(evoCopiaJ(v),{pid:para,leito:id,upd:Date.now()});
+    if(n===pre+"adm"){
+      const cheias=at?evoAdmPreenchidas(id,at):[], mudaData=at&&!dataAnt;
+      if(at&&evoFolhaIgual(at,d)){ movidas.push(n); return; }
+      if(!cheias.length&&!mudaData){ EVO_DOCS[nk]=Object.assign(passa(d),{retomada:{pid:de,em:Date.now(),por:EVO.eu}}); movidas.push(n); return; }
+      /* o adendo novo já tem texto (ou outra data): fica ele, e cada seção ainda vazia vem inteira do anterior.
+         Folha nova finalizada ou impressa não é alterada. */
+      if(!at.final&&!at.impresso) EVO_ADM_SEC.forEach(k=>{ if(!cheias.includes(k)&&d[k]!==undefined) at[k]=evoCopiaJ(d[k]); });
+      at.retomada={pid:de,em:Date.now(),por:EVO.eu,autor:d.autor||""}; at.upd=Date.now();
+      if(cheias.length||d.final||d.impresso) ficou.push(n); else movidas.push(n);
+      return;
+    }
+    if(at&&!evoFolhaIgual(at,d)){ ficou.push(n); return; }                    /* a mesma folha já foi feita aqui: vale a daqui */
+    if(!at) EVO_DOCS[nk]=passa(d); movidas.push(n);
+  });
+  /* cadastro e passômetro: só o que está em branco */
+  if(q.admissao&&(dataAnt||!p.admissao)) p.admissao=q.admissao;
+  ["idade","plano"].forEach(f=>{ if(!String(p[f]||"").trim()&&q[f]) p[f]=q[f]; });
+  if(!(p.problemas||[]).length&&(q.problemas||[]).length) p.problemas=evoCopiaJ(q.problemas);
+  if(!evoDispTem(p)&&evoDispTem(q)){ p.disp=Object.assign(defaultDisp(),evoCopiaJ(q.disp)); p.dd=evoCopiaJ(q.dd||{}); if(q.ret) p.ret=evoCopiaJ(q.ret); }
+  if(!pfAny(p)&&q.pf){ p.pf=fixPf(evoCopiaJ(q.pf)); p.pf.alta=""; }
+  const c=evoC(id), ce=q.evc||{};
+  Object.keys(ce).forEach(f=>{ if(!["edit","upd","by"].includes(f)&&ce[f]&&!String(c[f]==null?"":c[f]).trim()) c[f]=evoCopiaJ(ce[f]); }); c.upd=Date.now(); c.by=EVO.eu;
+  const bi=int.id.bed||{}, junta=(k,L,ch)=>{ const a=b[k]=b[k]||[], vis=new Set(a.map(ch)); L.forEach(z=>{ if(z&&!vis.has(ch(z))) a.push(evoCopiaJ(z)); }); };
+  junta("atb",bi.atb||[],z=>norm(z.nome||"")+"|"+(z.ini||"")); junta("imagem",bi.imagem||[],jsonEstavel); junta("culturas",evoCulRetoma(int),jsonEstavel);
+  if(!evoLabespTem(b.labesp)&&evoLabespTem(bi.labesp)) b.labesp=evoCopiaJ(bi.labesp);
+  b.upd=Date.now();
+  const culs=evoCulDaSaida(int); if(culs.length) SHARED.cul=SHARED.cul.filter(r=>!culs.includes(r));   /* a cultura voltou ao leito: sai da lista de altas */
+  SHARED.pocus.forEach(r=>{ if(r&&r.pid===de) r.pid=para; });
+  SHARED.par.forEach(r=>{ if(r&&r.pid===de) r.pid=para; });
+  /* 1º grava o paciente do leito; só depois mexe no registro da saída */
+  save(); const ok=await gravaJa(15000);
+  if(!ok){ const d=EVO_DOCS[evoAdmPart(id)]; if(d){ delete d.retomada; save(); }   /* o botão continua disponível para concluir */
+    alert("Os dados voltaram neste computador, mas ainda não chegaram ao servidor. O registro da saída foi mantido. Quando aparecer “Sincronizado”, clique de novo em “Retomar a internação” para concluir."); renderEvo(); return false; }
+  try{
+    if(int.arquivada){
+      if(ficou.length){ movidas.forEach(n=>delete int.docs[n]); int.n=await evoArqGrava(int,int.n,{proposital:true}); }
+      else { await evoArqApagaTudo(de,Object.assign({},(EVO.idx||[]).find(y=>y.pid===de),{n:int.n||1})); EVO.idx=(EVO.idx||[]).filter(y=>y.pid!==de); delete EVO.arqCache[de]; }
+    } else for(const n of Object.keys(EVO_DOCS).filter(n=>n.startsWith(pre)&&(!ficou.length||movidas.includes(n)))){ await FB.remove(n); delete EVO_DOCS[n]; delete synced[n]; delete versions[n]; delete pending[n]; }
+  }catch(e){ console.warn("Retomar internação:",e); alert("A internação foi retomada, mas o registro da saída não pôde ser apagado agora. Ele pode ser descartado depois."); }
+  if(EVO.arq===de&&!ficou.length) EVO.arq=null;
+  logEv("internacao_retomada",Object.assign(pacResumo(id),{det:"saída "+de+" → "+para+" · "+movidas.length+" folha(s)"+(ficou.length?" · "+ficou.length+" ficou(aram) no registro da saída":"")+" · admissão "+(p.admissao||"?")}));
+  toast("Internação retomada: os dados anteriores voltaram"+(ficou.length?`. ${ficou.length} folha${ficou.length>1?"s":""} anterior${ficou.length>1?"es continuam":" continua"} também no registro da saída, para conferência`:""));
+  renderEvo(); return true;
+}
+/* o que volta, para o médico conferir antes */
+function evoRetomaLista(id,int){
+  const p=pacOf(id), b=SV.med.beds.find(x=>x.id===id), c=evoC(id), q=int.id.pac||{}, ce=q.evc||{}, bi=int.id.bed||{}, L=[];
+  const r=evoIntResumo(int.docs); if(r!=="sem folhas") L.push(["Folhas",r+(int.docs["evo:"+int.pid+":adm"]?" (o adendo vem com HDA, exame físico, CID e conduta)":"")]);
+  const cad=[["nasc","nascimento"],["sexo","sexo"],["peso","peso"],["altura","altura"],["nint","nº de internação"],["pront","prontuário"],["alergias","alergias"],["reanim","status de reanimação"]].filter(([k])=>ce[k]&&!c[k]).map(([,l])=>l);
+  if(q.plano&&!p.plano) cad.push("convênio"); if(cad.length) L.push(["Cadastro",cad.join(", ")]);
+  if(!(p.problemas||[]).length&&(q.problemas||[]).length) L.push(["Problemas",q.problemas.map(x=>typeof x==="string"?x:(x&&(x.nome||x.txt||x.t))||"").filter(Boolean).join(", ")]);
+  if(!evoDispTem(p)&&evoDispTem(q)) L.push(["Dispositivos",devEntries({disp:Object.assign(defaultDisp(),q.disp),dd:q.dd||{}}).map(x=>x.l+(x.sit?" "+x.sit:"")).join(", ")||"precauções"]);
+  const atb=(bi.atb||[]).filter(z=>z&&z.nome); if(atb.length) L.push(["Antibióticos",atb.map(z=>z.nome+(z.ini?" (início "+fmtDate(z.ini)+")":"")).join(", ")]);
+  const cu=culValidas(evoCulRetoma(int)); if(cu.length) L.push(["Culturas",cu.map(z=>(z.sitio||"cultura")+(z.data?" "+fmtDate(z.data):"")).join(", ")]);
+  const im=(bi.imagem||[]).length; if(im) L.push(["Imagem",im+" exame"+(im>1?"s":"")]);
+  if(!evoLabespTem(b.labesp)&&evoLabespTem(bi.labesp)) L.push(["Laboratório especial","exames registrados"]);
+  return L;
+}
+async function evoRetomarJanela(id,x){
+  let int=null; try{ int=await evoIntCarrega(x.pid); }catch(e){ int=null; }
+  if(!int||!int.id){ alert("Não foi possível abrir a internação anterior agora. Verifique a internet e tente de novo."); return; }
+  const p=pacOf(id), pid0=p.pid, q=int.id.pac||{}, at=evoAdmDoc(id,false), adm0=q.admissao||"", difere=adm0&&p.admissao&&adm0!==p.admissao;
+  const cheias=at?evoAdmPreenchidas(id,at):[], L=evoRetomaLista(id,int);
+  const temEvo=Object.keys(int.docs||{}).some(n=>/:\d{4}-\d{2}-\d{2}:[DN]$/.test(n)&&int.docs[n]);
+  let dataAnt=temEvo||!difere;                                   /* já havia evoluções: a internação começou na data anterior */
+  const rd=(v,t)=>{ const i=el("input",{type:"radio",name:"retData"}); i.checked=dataAnt===v; i.onchange=()=>{ dataAnt=v; }; return el("label",{style:"display:flex;gap:8px;align-items:center;margin-top:4px"},i,t); };
+  const go=el("button",{class:"btn primary",type:"button",onclick:async()=>{
+    if(pacOf(id).pid!==pid0){ alert("O paciente deste leito mudou. Feche e confira."); return; }
+    go.disabled=true; go.textContent="Retomando…"; try{ await evoRetomar(id,int,dataAnt); } finally { fecha(); } }},"Retomar a internação");
+  const fecha=openModal("Retomar a internação",el("div",{},
+    el("p",{style:"margin:0 0 8px"},"Saída registrada: ",el("b",{},evoAltaRot(x)),x.alta&&x.alta.hora?" às "+x.alta.hora:"","."),
+    norm(x.nome||"")!==norm(p.nome||"")?el("p",{class:"ev-warn",style:"margin:0 0 8px"},`⚠ Os nomes não são iguais (no leito: ${p.nome}). Confirme que é o mesmo paciente.`):null,
+    el("p",{style:"margin:0 0 6px"},"Use quando a saída foi um engano, ou seja, é a ",el("b",{},"mesma internação"),". Confira o que volta:"),
+    L.length?el("ul",{style:"margin:0 0 10px;padding-left:20px"},L.map(([l,v])=>el("li",{style:"margin-bottom:3px"},el("b",{},l+": "),v))):el("p",{class:"hint"},"A internação anterior não tem dados guardados."),
+    difere?el("div",{class:"ev-sign",style:"margin-bottom:10px"},el("b",{},"Qual é a data de admissão na UTI?"),rd(true,"A anterior: "+fmtDate(adm0,true)),rd(false,"A nova: "+fmtDate(p.admissao,true))):null,
+    cheias.length?el("p",{style:"margin:0 0 8px"},"O adendo novo já tem partes preenchidas: elas ficam como estão, e só as partes vazias vêm do adendo anterior."):null,
+    el("p",{class:"hint",style:"margin:0"},"O que já foi preenchido agora não é apagado. Se for outra internação (teve alta e voltou), use “É outra internação”: vêm só o cadastro e a história pregressa. Pendências, condutas do passômetro e anotações da enfermagem não ficam guardadas na saída e precisam ser refeitas.")),
+    [el("button",{class:"btn",type:"button",onclick:()=>{ fecha(); evoReadmJanela(id,x); }},"É outra internação"),go]);
+}
+/* faixa no adendo e no cadastro quando há saída de até 72 h do mesmo paciente */
+function evoRetomarQuadro(id){
+  const x=evoRetomaveis(id)[0]; if(!x) return null;
+  const igual=norm(x.nome||"")===norm(pacOf(id).nome||""), eng=evoMotivoTxt(x.alta)===EVO_ENGANO;
+  return el("div",{class:"ev-sign",style:"background:#fff1df;border-color:#e08a2e;margin-bottom:12px"},
+    el("b",{},eng?"Saída registrada por engano: ":"Saída recente da UTI: "),`${igual?"":"nome parecido — "}${evoAltaRot(x)}${x.resumo?" ("+x.resumo+")":""}. `+
+      "Se for a mesma internação, retome: o adendo, as evoluções e os dados do passômetro voltam para este leito.",
+    el("div",{style:"margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"},
+      el("button",{class:"btn small primary",type:"button",onclick:()=>evoRetomarJanela(id,x)},"Retomar a internação"),
+      el("button",{class:"btn small",type:"button",onclick:()=>evoReadmJanela(id,x)},"É outra internação: puxar só cadastro e história"),
+      el("button",{class:"btn small",type:"button",onclick:()=>{ EVO.sel=null; EVO.arq=x.pid; EVO.arqTab="tl"; EVO.arqEd=null; evoTopo(); renderEvo(); }},"Ver internação anterior")),
+    el("div",{class:"hint",style:"margin:6px 0 0"},"Aparece para saídas de até "+EVO_RETOMA_H+" horas. Nada é trazido automaticamente."));
 }
 /* ---- registro duplicado: a mesma internação partida em duas (uma “alta” que não houve + o paciente no leito) ----
    Sinal: mesmo leito ou mesmo nome, e a “saída” do outro registro é do dia da admissão atual ou depois (numa readmissão verdadeira a
