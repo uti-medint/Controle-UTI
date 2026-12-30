@@ -2613,34 +2613,63 @@ function doPrintMapa(){
   if(keep===null) pa.removeAttribute("style"); else pa.setAttribute("style",keep);
   window.print();
 }
-/* ============ Folha de anotação de exames (em branco) ============
-   A folha que a equipe preenche à mão: 4 pacientes por página, só com a data impressa. Não puxa nenhum dado do sistema. */
+/* ============ Folha de anotação de exames ============
+   A folha que a equipe preenche à mão, sempre com 4 pacientes por página. Do sistema saem só a data, o nome, o leito e o
+   diagnóstico principal (o 1º da lista de problemas, como no Mapa da UTI); ou nada, na folha em branco. */
 const FEX_LINHAS=[["*Nome:","*Leito:"],["*HD:"],["ATB:"],["TAX:","HGT:",""],["PAS:","PAD:","FC:"],["SATO2:","FR:",""],["DIU:","EVAC:","BHT:"],["SEDAÇÃO:"],["DVA:"],
   ["Hb:","Ht:","LEUCO:"],["BAST:","","PLAQ:"],["Ur:","Cr:","Na:"],["K:","Ca:","Mg:"],["P:","RNI:","PCR:"],["#VMI"],["MODO:","FiO2:","FR:"],["PEEP:","PPico:","VolC:"],["#GASO"],["pH","PO2","PCO2"],["HCO3","BE","SAT"]];
 const FEX_CSS=`.fex{width:190mm;font:10pt/1.1 Calibri,Carlito,Arial,sans-serif;color:#000;break-after:page}.fex:last-child{break-after:auto}
 .fex *{box-sizing:border-box}.fex .q{border:1px solid #000}.fex .dt{height:8mm;display:flex;align-items:center;justify-content:center;font-size:15pt;font-weight:700;background:#aeaaaa;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.fex .g{display:grid;grid-template-columns:1fr 1fr}.fex .p+.p{border-left:1px solid #000}.fex .l{display:grid;grid-template-columns:1fr 1fr 1fr;height:5.3mm;border-top:1px solid #000}
-.fex .l.u{grid-template-columns:1fr}.fex .l.n{grid-template-columns:7fr 3fr}.fex .l span{padding:0 1.8mm;display:flex;align-items:center;white-space:nowrap}.fex .l span+span{border-left:1px solid #000}
-.fex .b{font-weight:700}.fex .l span.t{justify-content:center;font-weight:700}.fex .cd{height:26mm;border-top:1px solid #000;padding:1mm 1.8mm;font-weight:700}`;
-function fexHtml(dataISO,pag){
+.fex .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.fex .p+.p{border-left:1px solid #000}.fex .l{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:5.3mm;border-top:1px solid #000}
+.fex .l.u{grid-template-columns:minmax(0,1fr)}.fex .l.n{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}.fex .l span{padding:0 1.8mm;display:flex;align-items:center;white-space:nowrap}.fex .l span+span{border-left:1px solid #000}
+.fex .b{font-weight:700}.fex .v{flex:1;min-width:0;margin-left:1.2mm;overflow:hidden;font-weight:400}.fex .v.d{white-space:normal;line-height:1;max-height:5mm}.fex .l span.t{justify-content:center;font-weight:700}.fex .cd{height:26mm;border-top:1px solid #000;padding:1mm 1.8mm;font-weight:700}`;
+function fexPacientes(){ return ordemLeitos(SV.med.beds).filter(b=>bedHasPatient(b)&&!(b.extra&&!b.ativo)); }
+/* L: leitos a imprimir; o que sobrar da última página sai em branco. pag: mínimo de páginas */
+function fexHtml(dataISO,L,pag){
   const dt=new Date(dataISO+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  const cel=t=>t[0]==="#"?`<span class="t">${t.slice(1)}</span>`:t[0]==="*"?`<span class="b">${t.slice(1)}</span>`:`<span>${t}</span>`;
-  const p='<div class="p">'+FEX_LINHAS.map(l=>`<div class="l${l.length===1?" u":l.length===2?" n":""}">${l.map(cel).join("")}</div>`).join("")+'<div class="cd">CONDUTA:</div></div>';
-  return `<style>${FEX_CSS}</style>`+`<div class="fex sheet-portrait"><div class="q"><div class="dt">${esc(dt)}</div><div class="g">${p+p}</div><div class="g">${p+p}</div></div></div>`.repeat(pag);
+  const cel=(t,v)=>t[0]==="#"?`<span class="t">${t.slice(1)}</span>`:t[0]==="*"?`<span class="b">${t.slice(1)}${v?`<i class="v" style="font-style:normal">${esc(v)}</i>`:""}</span>`:`<span>${t}</span>`;
+  const bloco=b=>{ const V=b?{"*Nome:":b.nome||"","*Leito:":bedNum(b,SV.med.beds),"*HD:":String((b.problemas||[])[0]||"")}:{};
+    return '<div class="p">'+FEX_LINHAS.map(l=>`<div class="l${l.length===1?" u":l.length===2?" n":""}">${l.map(t=>cel(t,V[t])).join("")}</div>`).join("")+'<div class="cd">CONDUTA:</div></div>'; };
+  let h=`<style>${FEX_CSS}</style>`;
+  for(let k=0;k<Math.max(pag||1,Math.ceil(L.length/4));k++){ const q=[0,1,2,3].map(i=>bloco(L[k*4+i]));
+    h+=`<div class="fex sheet-portrait"><div class="q"><div class="dt">${esc(dt)}</div><div class="g">${q[0]+q[1]}</div><div class="g">${q[2]+q[3]}</div></div></div>`; }
+  return h;
+}
+function fexPrint(h){
+  const pa=$("#printArea"), keep=pa.getAttribute("style"); pa.innerHTML=h;
+  /* nome ou diagnóstico comprido: diminui a letra e, se ainda não couber, quebra em duas linhas */
+  pa.style.cssText="display:block;position:absolute;left:-10000px;top:0;width:190mm;visibility:hidden";
+  pa.querySelectorAll(".fex .v").forEach(v=>{ let t=10; const passa=()=>v.scrollWidth>v.clientWidth;
+    while(t>8&&passa()){ t-=0.5; v.style.fontSize=t+"pt"; }
+    if(passa()){ v.classList.add("d"); t=7; v.style.fontSize="7pt"; while(t>5&&v.scrollHeight>v.clientHeight+1){ t-=0.5; v.style.fontSize=t+"pt"; } } });
+  if(keep===null) pa.removeAttribute("style"); else pa.setAttribute("style",keep);
+  window.print();
 }
 function folhaExamesModal(){
-  const n=SV.med.beds.filter(b=>bedHasPatient(b)&&!(b.extra&&!b.ativo)).length;
-  const dt=el("input",{class:"txt",type:"date",value:todayISO()}), pg=el("input",{class:"txt",type:"number",min:"1",max:"10",value:String(Math.min(10,Math.max(1,Math.ceil(n/4))))}), err=el("p",{class:"ev-warn"});
-  const cont=el("p",{class:"hint",style:"margin:8px 0 0"}), pinta=()=>{ const k=Number(pg.value)||0; cont.textContent=(k>0?`Espaço para ${k*4} pacientes. `:"")+(n===1?"Há 1 paciente internado agora.":`Há ${n} pacientes internados agora.`); };
-  pg.addEventListener("input",pinta); pinta();
-  const close=openModal("Folha de exames (em branco)",el("div",{},
-    el("p",{class:"hint",style:"margin:0 0 10px"},"Folha para anotar os exames à mão, com 4 pacientes por página. Só a data sai impressa."),
-    el("div",{style:"display:grid;grid-template-columns:1fr 1fr;gap:12px"},el("div",{},el("label",{class:"lbl"},"Data da folha"),dt),el("div",{},el("label",{class:"lbl"},"Páginas"),pg)),cont,err,
+  const P=fexPacientes(), sel=new Set(); let modo=P.length?"todos":"branco";
+  const dt=el("input",{class:"txt",type:"date",value:todayISO()}), pg=el("input",{class:"txt",type:"number",min:"1",max:"10",value:String(Math.min(10,Math.max(1,Math.ceil(P.length/4))))});
+  const err=el("p",{class:"ev-warn"}), op=el("div",{class:"ev-togs",role:"group","aria-label":"O que imprimir"}), cx=el("div",{style:"margin-top:12px"}), cont=el("p",{class:"hint",style:"margin:8px 0 0"});
+  const pinta=()=>{ err.textContent="";
+    const n=modo==="todos"?P.length:sel.size, k=modo==="branco"?Number(pg.value)||0:Math.ceil(n/4), vago=k*4-n;
+    cont.textContent=modo==="branco"?`Espaço para ${k*4} pacientes.`:!n?"Nenhum leito escolhido.":`${n} paciente${n>1?"s":""} em ${k} página${k>1?"s":""}.`+(vago?` ${vago} espaço${vago>1?"s":""} em branco no fim da última folha.`:""); };
+  const draw=()=>{
+    op.replaceChildren(...[["todos","Todos os leitos ocupados"],["esc","Escolher leitos"],["branco","Folha em branco"]].map(([v,l])=>el("button",{type:"button",class:"tog"+(modo===v?" on":""),"aria-pressed":String(modo===v),...(v!=="branco"&&!P.length?{disabled:""}:{}),onclick:()=>{ modo=v; draw(); }},l)));
+    cx.innerHTML="";
+    if(modo==="branco") cx.append(el("div",{style:"max-width:160px"},el("label",{class:"lbl"},"Páginas"),pg));
+    if(modo==="esc") cx.append(el("div",{style:"max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px"},P.map(b=>{
+      const c=el("input",{type:"checkbox"}); c.checked=sel.has(b.id); c.onchange=()=>{ if(c.checked) sel.add(b.id); else sel.delete(b.id); pinta(); };
+      return el("label",{style:"display:flex;gap:10px;align-items:center;padding:6px 0;cursor:pointer"},c,el("span",{},el("b",{},bedLabel(b))," · "+(b.nome||"(sem nome)"),(b.problemas||[])[0]?el("span",{class:"hint",style:"margin:0"}," — "+b.problemas[0]):null)); })));
+    pinta(); };
+  pg.addEventListener("input",pinta); draw();
+  const close=openModal("Folha de exames",el("div",{},
+    el("p",{class:"hint",style:"margin:0 0 10px"},"Folha para anotar os exames à mão, com 4 pacientes por página. Saem impressos nome, leito e diagnóstico principal (o primeiro da lista de problemas)."),
+    op,cx,el("div",{style:"max-width:220px;margin-top:12px"},el("label",{class:"lbl"},"Data da folha"),dt),cont,err,
     el("div",{style:"display:flex;justify-content:flex-end;margin-top:14px"},el("button",{class:"btn primary",type:"button",onclick:()=>{
       const k=Number(pg.value);
       if(!dt.value){ err.textContent="Informe a data."; return; }
-      if(!Number.isInteger(k)||k<1||k>10){ err.textContent="Escolha de 1 a 10 páginas."; return; }
-      const h=fexHtml(dt.value,k); close(); $("#printArea").innerHTML=h; window.print(); }},"Imprimir"))));
+      if(modo==="esc"&&!sel.size){ err.textContent="Escolha ao menos um leito."; return; }
+      if(modo==="branco"&&(!Number.isInteger(k)||k<1||k>10)){ err.textContent="Escolha de 1 a 10 páginas."; return; }
+      const L=modo==="todos"?P:modo==="esc"?P.filter(b=>sel.has(b.id)):[], h=fexHtml(dt.value,L,modo==="branco"?k:1); close(); fexPrint(h); }},"Imprimir"))));
 }
 function printModal(){
   let close;
@@ -2650,7 +2679,7 @@ function printModal(){
       el("button",{class:"btn primary",type:"button",onclick:()=>{ close(); doPrint(); }},"Passômetro completo"),
       el("button",{class:"btn",type:"button",onclick:()=>{ close(); doPrintLista(); }},"Lista de pacientes"),
       S.svc==="med"?el("button",{class:"btn",type:"button",onclick:()=>{ close(); doPrintMapa(); }},"Mapa da UTI"):null,
-      el("button",{class:"btn",type:"button",onclick:()=>{ close(); folhaExamesModal(); }},"Folha de exames (em branco)"),
+      el("button",{class:"btn",type:"button",onclick:()=>{ close(); folhaExamesModal(); }},"Folha de exames"),
       S.svc==="enf"?el("button",{class:"btn",type:"button",onclick:()=>{ close(); avisosModal(); }},"Avisos de beira leito"):null));
   close=openModal("Imprimir",body);
 }
@@ -3711,7 +3740,7 @@ function renderHubMed(g,card){
     hubSm(ICONS.cult,"Controle de culturas",()=>showView("cult")),
     hubSm(ICONS.par,"Parecer médico",()=>showView("par"),R.parPend?`${R.parPend} aguardando resposta`:"",!!R.parPend),
     hubSm(ICONS.npt,"Cálculo de NPT",()=>showView("npt")),
-    hubSm(ICONS.lab,"Folha de exames (em branco)",folhaExamesModal,"imprimir para anotar"),
+    hubSm(ICONS.lab,"Folha de exames",folhaExamesModal,"imprimir para anotar"),
     hubSm(ICONS.pocus,"POCUS",()=>showView("pocus")),
     hubSm(ICONS.enf,"Passômetro enfermagem",()=>showView("enf")),
     hubSm(ICONS.arq,"Prontuários anteriores",()=>{ EVO.mode="arq"; EVO.sel=null; EVO.arq=null; showView("evo"); evoIdxCarrega(); }),
@@ -3727,7 +3756,7 @@ function renderHubEnf(g,card){
     hubSm(ICONS.cult,"Controle de culturas",()=>showView("cult")),
     hubSm(ICONS.pocus,"POCUS",()=>showView("pocus")),
     hubSm(ICONS.lab,"Solicitação de exames",()=>showView("exames"),"","",false,true),
-    hubSm(ICONS.lab,"Folha de exames (em branco)",folhaExamesModal,"imprimir para anotar"),
+    hubSm(ICONS.lab,"Folha de exames",folhaExamesModal,"imprimir para anotar"),
     hubSm(ICONS.par,"Parecer médico",()=>showView("par"),parPend?`${parPend} aguardando resposta`:"",!!parPend),
     hubSm(ICONS.visita,"Visita multidisciplinar",()=>toast("Visita multidisciplinar: em construção. Será montada em breve."),"em breve",false,true)]);
 }
