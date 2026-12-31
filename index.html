@@ -836,6 +836,10 @@ html.noite #loginOv .btn:not(.primary){background:transparent;border-color:#2e45
 .ev-tl-it .s{color:var(--muted);font-size:13px;margin-top:2px}
 .ev-tl-it .a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .ev-adm-big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:800;font-size:16.5px;padding:15px 12px;margin:2px 0 10px;box-shadow:0 4px 14px rgba(15,107,94,.25);cursor:pointer}
+.nefro-nav{width:100%;margin:0 0 8px;font-weight:600}
+.nefro-l{margin-top:10px;border-top:1px solid var(--line)}.nefro-it{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.nefro-it input{width:20px;height:20px;margin-top:2px;flex:none}.nefro-it small{display:block;color:var(--muted);font-size:13px;margin-top:2px}.nefro-it small.nefro-er{color:var(--warn);font-weight:600}
+.nefro-go{position:sticky;bottom:0;background:#fff;padding:12px 0 4px}.nefro-go .btn{width:100%;padding:12px;font-size:16px;font-weight:700}
 .ev-home{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--accent);font-weight:700;font-size:15px;padding:10px 12px;margin:2px 0 8px;cursor:pointer}
 .ev-home:hover{background:#eef6f4}.ev-home.active{background:#e3f1ee;border-color:var(--accent)}.ev-home svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .ev-adm-big:hover{background:#0b574c}.ev-adm-big svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}
@@ -1730,7 +1734,8 @@ function renderMapa(){
   const occ=beds.filter(b=>bedHasPatient(b));
   const cnt=(n,l,cls,t)=>el("div",{class:"mp-n"+(cls?" "+cls:""),title:t||""},el("strong",{},String(n)),el("span",{},l));
   ed.append(el("div",{class:"bed-title"},el("button",{class:"btn m-only",type:"button",onclick:()=>{ document.body.classList.remove("m-ed"); renderNav(); }},"← Leitos"),
-    el("h2",{},"Mapa da UTI"),el("span",{class:"hint",style:"margin:0"},"Passômetro de "+fmtDate(ref,true)+" · clique no leito para abrir a ficha")));
+    el("h2",{},"Mapa da UTI"),el("span",{class:"hint",style:"margin:0"},"Passômetro de "+fmtDate(ref,true)+" · clique no leito para abrir a ficha"),
+    S.svc==="med"&&nefroPode()&&beds.some(b=>b.nome)?nefroBotao(()=>nefroJanela()):""));
   const res=el("div",{class:"mapa-res"},
     cnt(occ.length,occ.length===1?"ocupado":"ocupados"),
     cnt(S.beds.filter(b=>!b.extra).length-occ.filter(b=>!b.extra).length,"vagos"),
@@ -1868,6 +1873,7 @@ function renderEditor(){
   title.append(el("span",{class:"spacer",style:"flex:1"}),
     (S.svc==="med"&&pac)?el("button",{class:"btn small no-mobile",type:"button",onclick:()=>examesDoPassometro(b)},"Pedir exames"):"",
     (S.svc==="med"&&pac)?el("button",{class:"btn small",type:"button",onclick:()=>parDoPassometro(b)},"Pedir parecer"):"",
+    (S.svc==="med"&&pac&&b.nome&&nefroPode())?nefroBotao(()=>nefroEnviarUm(b.id)):"",
     acoes);
   if(b.extra&&!b.ativo){ ed0.append(el("div",{class:"card"},el("p",{class:"hint",style:"margin:0"},"Marque “Leito extra em uso” para preencher este leito.")));return; }
   ordenarLeito(b);
@@ -10455,6 +10461,7 @@ function evoNav(beds){
   const nav=el("nav",{class:"beds"},
     el("button",{class:"ev-home"+(!EVO.sel&&!EVO.arq?" active":""),type:"button",title:"Voltar à tela inicial: leitos vagos, painel do plantão e saídas recentes",onclick:()=>{ EVO.sel=null; EVO.arq=null; EVO.arqEd=null; EVO.arqVolta=false; evoTopo(); renderEvo(); },html:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Painel do plantão'}),
     el("button",{class:"ev-adm-big",type:"button",onclick:()=>evoAdmitir(),html:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Admitir paciente'}),
+    beds.length?nefroBotao(()=>nefroJanela(),"btn nefro-nav"):null,
     el("div",{class:"group"},"Pacientes internados ("+beds.length+")"));
   const q=EVO.busca||"";
   const bi=el("input",{class:"txt ev-busca",type:"search",id:"evoBusca",placeholder:"Buscar (internados e com alta)…",title:"Nome, data de nascimento, nº de internação ou prontuário — busca nos internados e nos que já tiveram alta",value:q,"aria-label":"Buscar paciente"});
@@ -10519,7 +10526,7 @@ function evoEditor(){
     if(c.alergias) tags.push(el("span",{class:"ev-tag"},/^nega/i.test(c.alergias)?"ALERGIAS: NEGA":"ALERGIA: "+c.alergias.toUpperCase()));
     if(c.reanim==="pleno") tags.push(el("span",{class:"ev-tag o"},"SUPORTE PLENO"));
     if(c.reanim==="lim") tags.push(el("span",{class:"ev-tag o"},"LIMITAÇÃO DE SUPORTE"));
-    head.append(el("div",{class:"bed-title"},el("h2",{},bedLabel(b)+" · "+b.nome),...tags));
+    head.append(el("div",{class:"bed-title"},el("h2",{},bedLabel(b)+" · "+b.nome),...tags,el("span",{style:"flex:1"}),nefroBotao(()=>nefroEnviarUm(id))));
   };
   evoHeadRefresh();
   const tab=["adm","dia","iq","tl","rel"].includes(EVO.tab)?EVO.tab:"cad";
@@ -10620,6 +10627,350 @@ function evoNavRefresh(){
   if(foc){ const i=$("#evoBusca"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} } }
   const r=$("#evoResumo"); if(r&&EVO.sel){ r.innerHTML=""; r.append(evoResumo(EVO.sel)); }
 }
+
+/* ===== TECLA "ENVIAR AO NEFROAPP" — formato acutehd-uti, versão 1 ===== */
+/* Código combinado com o NefroApp (Dr. Israel): não mudar nomes de campos nem opções. */
+const NEFRO_OPCOES = {
+  sexo: ['M', 'F'],
+  convenio: ['IPASGO', 'UNIMED', 'AFFEGO', 'IMAS', 'PARTICULAR', 'OUTROS'],
+  estado_geral: ['estável', 'grave', 'gravíssimo'],
+  consciencia: ['consciente e orientado', 'sonolento', 'torporoso', 'comatoso', 'confuso/agitado', 'sedado', 'sedação suspensa', 'rebaixado'],
+  padrao_resp: ['eupneico', 'dispneico'],
+  suporte: ['ar ambiente', 'cateter de O2', 'máscara de O2', 'máscara não reinalante', 'CNAF', 'VNI', 'COT/VM', 'TQT/VM', 'tenda traqueal'],
+  diurese_qual: ['preservada', 'oligúria', 'anúria'],
+  sonda_vesical: ['com SVD', 'sem SVD'],
+  edema: ['ausente', 'discreto', 'moderado', 'acentuado'],
+  droga: ['Noradrenalina', 'Vasopressina', 'Adrenalina', 'Dobutamina', 'Dopamina', 'Nitroglicerina', 'Nitroprussiato', 'Azul de metileno'],
+  situacao_dx: ['ativo', 'resolvido'],
+  fase_proc: ['programado', 'realizado'],
+  exame: ['ureia', 'creat', 'sodio', 'pot', 'bic', 'ca', 'catot', 'mg', 'p', 'ph', 'pco2', 'po2', 'lact', 'be', 'hb', 'ht', 'leuco', 'plaq', 'inr',
+    'tgo', 'tgp', 'bt', 'alb', 'tropo', 'bnp', 'pcr', 'cpk', 'glic', 'aur', 'pth', 'vitd'],
+};
+
+/* tira o que está vazio: campo sem dado NÃO viaja (zero e false viajam) */
+function nefroLimpar(v) {
+  if (Array.isArray(v)) { const l = v.map(nefroLimpar).filter(x => x !== undefined); return l.length ? l : undefined; }
+  if (v && typeof v === 'object') {
+    const o = {};
+    Object.keys(v).forEach(k => { const x = nefroLimpar(v[k]); if (x !== undefined) o[k] = x; });
+    return Object.keys(o).length ? o : undefined;
+  }
+  if (v === null || v === undefined || (typeof v === 'number' && !Number.isFinite(v))) return undefined;
+  if (typeof v === 'string') { const s = v.trim(); return s === '' ? undefined : s; }
+  return v;
+}
+
+/* devolve a lista de erros; lista vazia = pode enviar */
+function nefroConferir(pacote) {
+  const erros = [];
+  const DIA = /^\d{4}-\d{2}-\d{2}$/, HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+  const lista = (pacote && pacote.pacientes) || [];
+  if (!lista.length) erros.push('Nenhum paciente no envio.');
+  if (!pacote || !pacote.enviado_por) erros.push('Falta o nome de quem está enviando.');
+  lista.forEach((p, i) => {
+    const q = p.nome || ('paciente ' + (i + 1));
+    const e = (t) => erros.push(q + ': ' + t);
+    const op = (campo, valor, chave) => { if (valor !== undefined && !NEFRO_OPCOES[chave || campo].includes(valor)) e(campo + ' "' + valor + '" não está na lista de opções.'); };
+    const dia = (campo, v) => { if (v !== undefined && !DIA.test(v)) e(campo + ' deve ser AAAA-MM-DD (veio "' + v + '").'); };
+    const num = (campo, v) => { if (v !== undefined && typeof v !== 'number') e(campo + ' deve ser número (veio "' + v + '").'); };
+    if (!p.nome || p.nome.split(/\s+/).length < 2) e('nome completo é obrigatório.');
+    if (!p.id_uti) e('id_uti é obrigatório.');
+    dia('nascimento', p.nascimento); dia('admissao_uti', p.admissao_uti);
+    op('sexo', p.sexo); op('convenio', p.convenio);
+    (p.diagnosticos || []).forEach(d => { if (!d.nome) e('diagnóstico sem nome.'); dia('início do diagnóstico', d.inicio); dia('fim do diagnóstico', d.fim); op('situacao', d.situacao, 'situacao_dx'); });
+    (p.procedimentos || []).forEach(d => { if (!d.nome) e('procedimento sem nome.'); dia('data do procedimento', d.data); op('fase', d.fase, 'fase_proc'); });
+    (p.antibioticos || []).forEach(d => { if (!d.nome) e('antibiótico sem nome.'); dia('início do antibiótico', d.inicio); dia('fim do antibiótico', d.fim); });
+    const a = p.avaliacao || {};
+    if (p.avaliacao && !HORA.test(a.data_hora || '')) e('avaliacao.data_hora é obrigatória, no formato AAAA-MM-DDTHH:MM.');
+    ['estado_geral', 'consciencia', 'padrao_resp', 'suporte', 'diurese_qual', 'sonda_vesical', 'edema'].forEach(k => op(k, a[k]));
+    ['fio2', 'peep', 'fluxo_o2', 'sato2', 'pam', 'ganhos_ml', 'diurese_ml', 'horas_balanco', 'peso_kg'].forEach(k => num(k, a[k]));
+    if (a.pa !== undefined && !/^\d{2,3}\/\d{2,3}$/.test(a.pa)) e('pa deve ser no formato 120/80 (veio "' + a.pa + '").');
+    if (a.sem_dva === true && (a.dvas || []).length) e('marcado sem droga vasoativa, mas há droga na lista.');
+    (a.dvas || []).forEach(d => { op('droga', d.nome, 'droga'); num('vazao_ml_h', d.vazao_ml_h); });
+    (p.exames || []).forEach(x => {
+      if (!DIA.test(x.data || '')) e('exame sem data válida.');
+      Object.keys(x.valores || {}).forEach(k => { op('exame', k, 'exame'); num('exame ' + k, x.valores[k]); });
+    });
+    (p.imagens || []).forEach(x => { if (!x.exame) e('exame de imagem sem nome.'); dia('data da imagem', x.data); });
+  });
+  return erros;
+}
+
+function nefroMontar(pacientes, enviadoPor) {
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  return {
+    formato: 'acutehd-uti', versao: 1, unidade: 'OX UTI',
+    gerado_em: d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()),
+    enviado_por: String(enviadoPor || '').trim(),
+    pacientes: (pacientes || []).map(nefroLimpar).filter(Boolean),
+  };
+}
+
+/* A tecla chama esta função DIRETO no toque, com os dados já carregados na tela:
+   se houver espera (await/fetch) antes de copiar, o iPhone recusa a cópia. */
+async function enviarAoNefroApp(pacientes, enviadoPor) {
+  const pacote = nefroMontar(pacientes, enviadoPor);
+  const erros = nefroConferir(pacote);
+  if (erros.length) { alert('Não foi enviado. Corrija:\n\n• ' + erros.join('\n• ')); return false; }
+  const texto = JSON.stringify(pacote);
+  try {
+    await navigator.clipboard.writeText(texto);
+    alert('✓ ' + pacote.pacientes.length + ' paciente(s) copiado(s). Abra o NefroApp e cole em "Trazer da UTI".');
+    return true;
+  } catch (e) {
+    window.prompt('Copie o texto abaixo e cole no NefroApp:', texto);
+    return false;
+  }
+}
+
+/* ---- do cadastro da UTI para o formato do NefroApp ----
+   Regra: só o que o médico registrou. O que não tem equivalente claro nas opções fica vazio no campo e vai por extenso
+   em "evolucao" (ou em "historia", se o paciente ainda não tem avaliação). Nada daqui vai para o registro de eventos. */
+const NEFRO_DIA=/^\d{4}-\d{2}-\d{2}$/;
+function nefroDia(v){ return NEFRO_DIA.test(v||"")?v:""; }
+/* número escrito pelo médico; faixa ("91 – 100"), sinal ("< 0,01") ou texto não viram número. milhar: "1.850" = 1850 */
+function nefroNum(v,milhar){
+  let t=String(v==null?"":v).trim().replace(/[−–—]/g,"-").replace(/\s*(%|ml|l\/min|kg|cmh2o)\.?$/i,"");
+  if(milhar&&/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t=t.replace(/\./g,"");
+  t=t.replace(",","."); return /^-?\d+(\.\d+)?$/.test(t)?Number(t):undefined;
+}
+function nefroFaixa(n,a,z){ return n!==undefined&&n>=a&&n<=z?n:undefined; }
+/* nome completo do médico; login genérico ou sem cadastro = vazio */
+function nefroMedico(p){
+  if(!p||p.generico||p.semCadastro||!p.nome) return "";
+  return evoEhInterno(p)?evoInternoTxt(p):(p.sexo==="F"?"Dra. ":"Dr. ")+p.nome;
+}
+function nefroQuem(){ return nefroMedico(EVO.compart?(evoQuemAtivo()?evoPerfil(EVO.eu):null):EVO.perfil); }
+function nefroPode(){ return !EVO.oculto; }      /* o login da enfermagem não envia */
+/* leito fixo = "3"; o extra junto dele = "3-B" (é o "03B" daqui); extra solto = "E1" */
+function nefroLeito(b){
+  const n=String(Number(b.id.slice(1))); if(!b.extra) return n;
+  const q=parDe(b,SV.med.beds); return q?Number(q.id.slice(1))+"-B":"E"+n;
+}
+function nefroConvenio(plano){
+  const t=String(plano||"").trim(); if(!t) return {};
+  const w=norm(t).split(/[^a-z0-9]+/), o=NEFRO_OPCOES.convenio.find(x=>x!=="OUTROS"&&w.includes(x.toLowerCase()));
+  return o?{convenio:o}:{convenio:"OUTROS",convenio_outro:t};
+}
+/* antecedentes marcados + os digitados em "Outros". Trecho com negação ("nega DM, HAS") não vira comorbidade: fica só na história */
+function nefroComorb(adm){
+  if(!adm) return [];
+  const out=EVO_HPP.filter(([k])=>k!=="intprev"&&adm.hpp&&adm.hpp[k]).map(([k,l])=>k==="dm"?"DM":l);
+  String(adm.hppOutros||"").split(/[;\n]+/).forEach(s=>{ s=s.trim(); if(!s||/\b(nega|negou|nao|sem|nenhum|nenhuma|ausencia)\b/.test(norm(s))) return;
+    const it=s.split(/,(?![^(]*\))/).map(x=>x.trim().replace(/\.$/,"")).filter(Boolean);
+    (it.some(x=>/^(em|ha|desde|com|por|apos|no|na|e|\d)\b/.test(norm(x)))?[s]:it).forEach(x=>{ if(!out.some(y=>norm(y)===norm(x))) out.push(x); }); });
+  return out;
+}
+function nefroHistoria(adm,c){
+  const L=[], add=(r,v)=>{ v=String(v||"").trim(); if(v) L.push((r?r+": ":"")+v); };
+  if(adm){
+    add("",adm.hda);
+    add("Procedência",adm.procedencia==="Outro"?adm.procedOutro:adm.procedencia);
+    if(adm.cid&&adm.cid.cod) add("CID-10 principal",adm.cid.cod+(adm.cid.desc?" — "+adm.cid.desc:""));
+    add("Outros antecedentes",adm.hppOutros);
+    if(adm.hpp&&adm.hpp.intprev) L.push("Internações prévias: sim");
+    add("Medicações de uso contínuo",adm.meds); add("Hábitos",evoHabitosTxt(adm)); add("Antecedentes familiares",adm.familiares);
+  }
+  add("Alergias",c.alergias);
+  return L;
+}
+
+/* exames: nomes aceitos (sem acento), unidades aceitas (fator para a unidade do NefroApp) e limites de plausibilidade.
+   vz = aceita a unidade em branco (só quando o valor não se confunde com outra unidade). Fora disso, o resultado vai por extenso. */
+const NEFRO_EX=(()=>{
+  const mgdl={"mg/dl":1}, meq={"meq/l":1,"mmol/l":1}, u={"u/l":1,"ui/l":1}, gdl={"g/dl":1,"g/l":0.1}, hg={"mmhg":1},
+    cel={"/mm3":1,"mm3":1,"/ul":1,"ul":1,"celulas/mm3":1,"mil/mm3":1000,"mil/ul":1000,"x10^3/mm3":1000,"x10^3/ul":1000,"10^3/mm3":1000,"10^3/ul":1000}, mil={};
+  Object.keys(cel).forEach(k=>mil[k]=cel[k]/1000); mil.mil=1;
+  const x=(n,un,min,max,vz,milhar)=>({n:n.split("|"),un,min,max,vz,milhar});
+  return {
+    ureia:x("ureia|ureia serica|ur",mgdl,2,600,1), creat:x("creatinina|creatinina serica|creat|cr",{"mg/dl":1,"umol/l":1/88.4},0.1,30,1),
+    sodio:x("sodio|sodio serico|na|na+",meq,90,200,1), pot:x("potassio|potassio serico|k|k+",meq,1,12,1), bic:x("bicarbonato|bic|hco3|hco3-",meq,1,60,1),
+    ca:x("calcio ionico|calcio ionizado|ca ionico|cai|ica",{"mmol/l":1,"meq/l":0.5,"mg/dl":1/4.008},0.3,2.5,1), catot:x("calcio total|ca total",mgdl,3,20,1),
+    mg:x("magnesio|mg|mg++",mgdl,0.3,12,0), p:x("fosforo|fosfato|p",mgdl,0.2,20,1),
+    ph:x("ph|ph arterial",{},6.5,8,1), pco2:x("pco2|paco2",hg,5,200,1), po2:x("po2|pao2",hg,10,700,1),
+    lact:x("lactato|lactato arterial|lactato serico|acido latico",{"mmol/l":1,"mg/dl":1/9.01},0.1,40,0), be:x("be|excesso de base|base excess",meq,-40,40,1),
+    hb:x("hemoglobina|hb",gdl,1,25,1), ht:x("hematocrito|ht",{"%":1},3,75,1),
+    leuco:x("leucocitos|leucocitos totais|leuco|leucograma",cel,50,500000,1,1), plaq:x("plaquetas|plaq|contagem de plaquetas",mil,1,2000,1,1), inr:x("inr|rni",{},0.5,20,1),
+    tgo:x("tgo|ast|tgo/ast|ast/tgo|tgo (ast)|ast (tgo)",u,1,50000,1,1), tgp:x("tgp|alt|tgp/alt|alt/tgp|tgp (alt)|alt (tgp)",u,1,50000,1,1),
+    bt:x("bilirrubina total|bilirrubinas totais|bt",mgdl,0.05,80,1), alb:x("albumina|albumina serica|alb",gdl,0.5,7,1),
+    tropo:x("troponina|troponina i|troponina t|troponina us|troponina ultrassensivel",null,0,1e6,1), bnp:x("bnp",{"pg/ml":1,"ng/l":1},0,50000,1,1),
+    pcr:x("pcr|proteina c reativa|pcr (proteina c reativa)|proteina c reativa (pcr)",{"mg/dl":1,"mg/l":0.1},0,80,0), cpk:x("cpk|ck|ck total|cpk total|creatinofosfoquinase",u,1,500000,1,1),
+    glic:x("glicemia|glicose|glicemia de jejum",mgdl,5,1500,1), aur:x("acido urico",mgdl,0.2,40,1),
+    pth:x("pth|paratormonio|pth intacto",{"pg/ml":1,"ng/l":1},0.5,10000,0,1), vitd:x("vitamina d|25-oh vitamina d|25 oh vitamina d|vit d",{"ng/ml":1},1,300,0)};
+})();
+function nefroUn(u){ return norm(u||"").replace(/[µμ]/g,"u").replace(/³/g,"3").replace(/\^3$/,"3").replace(/\s+/g,"").replace(/^por/,"/").replace(/\.$/,""); }
+function nefroValor(cod,valor,unidade){
+  const X=NEFRO_EX[cod]; let v=nefroNum(valor,X.milhar); if(v===undefined) return undefined;
+  const u=nefroUn(unidade); let f=1;
+  if(X.un===null) f=1;                                   /* troponina: o formato não define a unidade */
+  else if(!u){ if(!X.vz) return undefined; if(cod==="plaq"&&v>=5000) f=0.001; }
+  else if(X.un[u]===undefined) return undefined; else f=X.un[u];
+  if(f!==1) v=Number((v*f).toPrecision(6));
+  return nefroFaixa(v,X.min,X.max);
+}
+/* últimos 7 dias (hoje e os 6 anteriores) */
+function nefroExames(b){
+  const hoje=todayISO(), dias={}, texto=[]; let urina=null;
+  ((b.labesp&&b.labesp.exames)||[]).forEach(e=>{
+    if(!e||!e.nome) return; const n=norm(e.nome), cod=Object.keys(NEFRO_EX).find(k=>NEFRO_EX[k].n.includes(n));
+    const res=(e.res||[]).filter(r=>r&&nefroDia(r.data)&&r.data<=hoje&&String(r.valor||"").trim()).slice().sort(ordData);
+    if(/^(eas|urina tipo (1|i)|urina i|sumario de urina)$/.test(n)){ const r=res[res.length-1]; if(r&&(!urina||r.data>urina.data)) urina={data:r.data,eas:String(r.valor).trim()}; return; }
+    const fora=[], noDia={};
+    res.filter(r=>daysSince(r.data,hoje)<=7).forEach(r=>{
+      const v=cod?nefroValor(cod,r.valor,e.unidade):undefined;
+      if(v===undefined){ fora.push(r); return; }
+      (noDia[r.data]=noDia[r.data]||[]).push(r); (dias[r.data]=dias[r.data]||{})[cod]=v;       /* mais de um no dia: vale o último lançado */
+    });
+    Object.keys(noDia).forEach(d=>{ if(noDia[d].length>1) fora.push(...noDia[d]); });       /* e todos saem por extenso */
+    if(cod==="tropo"&&e.unidade&&Object.keys(noDia).length) texto.push(e.nome+": unidade "+e.unidade);
+    if(fora.length) texto.push(e.nome+(e.unidade?" ("+e.unidade+")":"")+": "+fora.sort(ordData).map(r=>fmtDate(r.data)+" "+String(r.valor).trim()).join(" · "));
+  });
+  return {lista:Object.keys(dias).sort().map(d=>({data:d,valores:dias[d]})),texto,urina};
+}
+function nefroImagens(b){
+  const L=(b.imagem||[]).filter(x=>x&&x.nome).map(x=>({exame:x.nome,data:nefroDia(x.data),laudo:x.achado||""}));
+  const pid=pacOf(b.id).pid;
+  SHARED.pocus.filter(r=>r&&pid&&r.pid===pid).sort((x,y)=>x.ts-y.ts).forEach(r=>{ const bl=recBlocos(r);
+    const t=blocosPreenchidos(bl).map(B=>B.itens.map(it=>{ const s=resTxt(it,bl[B.id].vals[it.id]); return s?it.nome+": "+s:""; }).filter(Boolean).join("; ")).filter(Boolean);
+    if(r.obs) t.push("Obs.: "+r.obs);
+    L.push({exame:"POCUS (ultrassom à beira do leito)",data:new Date(r.ts-new Date(r.ts).getTimezoneOffset()*60000).toISOString().slice(0,10),laudo:t.join(". ")}); });
+  return L;
+}
+function nefroCulturas(b){
+  return culValidas(b.culturas).map(c=>{ const g=culGermeTxt(c), pf=culPerfilRel(c).join(", "), o=culViral(c)?"":culOutroTxt(c);
+    return {material:c.sitio||"",data:nefroDia(c.data),resultado:[culResLabel(culRes(c),c)+(g?": "+g:""),pf,o&&!g.includes(o)?o:""].filter(Boolean).join(" · ")}; });
+}
+
+/* avaliação mais recente de verdade: a evolução que só foi aberta é cópia da anterior e não conta.
+   Vale a impressa ou finalizada, ou a que já tem a pressão do período e nenhum bloco copiado por confirmar. */
+function nefroFeita(d){
+  if(!d||d.excluida) return false; if(d.impresso||d.final) return true;
+  const sv=d.sv||{}, tem=k=>!!String(sv[k]||"").trim();
+  if(d.tipo==="adm") return !!(d.ex&&d.ex.geral&&d.ex.geral.estado)||tem("pa");
+  return tem("pamin")&&tem("pamax")&&!Object.values(d.rev||{}).includes("pend");
+}
+function nefroAval(id){
+  const L=[evoAdmPart(id),...evoDiaLista(id)].map(n=>({n,d:EVO_DOCS[n]})).filter(x=>x.d&&!x.d.excluida)
+    .sort((a,z)=>String(a.d.dataHora||"").localeCompare(String(z.d.dataHora||"")));
+  const ok=L.filter(x=>nefroFeita(x.d)), x=ok[ok.length-1]||null, ult=L[L.length-1];
+  const rot=y=>y.d.tipo==="adm"?"adendo de internação":"evolução "+EVO_TURNO[y.d.turno]+" de "+fmtDate(y.d.data);
+  return {d:x?x.d:null,rot:x?rot(x):"",andamento:ult&&ult!==x?rot(ult):""};
+}
+function nefroAvaliacao(b,d,c){
+  const ex=Object.assign(evoExNovo(),JSON.parse(JSON.stringify(d.ex||{}))), rev=d.rev||{}, sv=d.sv||{}, adm=d.tipo==="adm", dia=String(d.dataHora||"").slice(0,10), T=[];
+  /* bloco copiado e não confirmado não sai, nem no campo nem no texto */
+  if(rev.gcs==="pend") ["ao","rv","rm","rass"].forEach(k=>delete ex.neuro[k]);
+  if(rev.sed==="pend") delete ex.neuro.sed; if(rev.dva==="pend") delete ex.cv.dva; if(rev.vent==="pend") ex.resp.sup="";
+  const a={data_hora:String(d.dataHora||"").slice(0,16)}, au=evoPerfil(d.autor);
+  a.medico=nefroMedico(au); if(a.medico&&!evoEhInterno(au)) a.crm=String(au.crm||"");
+  a.estado_geral={Grave:"grave","Gravíssimo":"gravíssimo"}[ex.geral.estado];      /* "Regular" não tem equivalente: vai no texto */
+  const n=ex.neuro, sed=!!(n.sed&&n.sed.on&&(n.sed.itens||[]).some(i=>i&&i.snap&&i.snap.nome));
+  if(sed){ if(!/^(0|\+)/.test(n.rass||"")) a.consciencia="sedado"; }
+  else if(n.ao==="4"&&n.rv==="5"&&n.rm==="6") a.consciencia="consciente e orientado";
+  /* suporte ventilatório */
+  const r=ex.resp, naData=k=>devOn(b,k)&&!(nefroDia((b.dd||{})[k])&&b.dd[k]>dia), pc=v=>{ const f=nefroNum(v); return nefroFaixa(f>0&&f<=1?Math.round(f*100):f,21,100); };
+  if(r.sup==="aa") a.suporte="ar ambiente";
+  if(r.sup==="o2"){ const o=r.o2||{}; a.suporte={"Cateter nasal":"cateter de O2","Máscara":"máscara de O2","Máscara com reservatório":"máscara não reinalante","Cateter de alto fluxo":"CNAF"}[o.disp]; a.fluxo_o2=nefroFaixa(nefroNum(o.lpm),0,100); }
+  if(r.sup==="vni"){ a.suporte="VNI"; a.fio2=pc((r.vni||{}).fio2); }
+  if(r.sup==="vm"){ const v=r.vm||{}, tot=naData("tot"), tqt=naData("tqt"); if(tot!==tqt) a.suporte=tot?"COT/VM":"TQT/VM"; a.fio2=pc(v.fio2); a.peep=nefroFaixa(nefroNum(v.peep),0,40); }
+  /* sinais vitais: na evolução diária são faixas (mín–máx); só valor único vai no campo */
+  a.sato2=nefroFaixa(nefroNum(sv.sat),1,100);
+  { const m=String(sv.pa||"").trim().match(/^(\d{2,3})\s*[x×\/]\s*(\d{2,3})(\s*mmhg)?$/i); if(adm&&m) a.pa=m[1]+"/"+m[2]; }
+  /* drogas vasoativas */
+  if(ex.cv.dva&&ex.cv.dva.on){
+    const it=(ex.cv.dva.itens||[]).filter(i=>i&&i.snap&&i.snap.nome); if(it.length) a.sem_dva=false;
+    a.dvas=it.map(i=>{ const nm=norm(i.snap.nome), o=NEFRO_OPCOES.droga.find(x=>nm.startsWith(norm(x))&&/^\s*(\d.*|\(.*\))?$/.test(nm.slice(norm(x).length))), dl=norm(i.snap.dil||"");
+      return o?{nome:o,vazao_ml_h:nefroNum(i.mlh),concentracao_dobrada:dl==="dobrada"?true:dl==="padrao"?false:undefined}:null; }).filter(Boolean);
+  }
+  /* diurese (o BH não é o total de ganhos: vai só no texto) */
+  const horas=d.turno==="D"?24:12;
+  if(!adm&&!sv.diuNQ){ const di=nefroNum(sv.diu,true); if(Number.isInteger(di)&&di>=0){ a.diurese_ml=di; a.horas_balanco=horas; } }
+  if(naData("svd")) a.sonda_vesical="com SVD"; else if(!devOn(b,"svd")&&((pacOf(b.id).ret||{}).svd||(!adm&&sv.diuNQ))) a.sonda_vesical="sem SVD";
+  { const tg=ex.memb.tg||[]; if(tg.includes("Sem edemas")&&!tg.includes("Edema")) a.edema="ausente"; }
+  a.peso_kg=nefroFaixa(nefroNum(c.peso),1,400);
+  /* texto da evolução */
+  const add=(rot,v,un)=>{ v=String(v||"").trim(); return v?rot+" "+v+(un||""):""; }, sim=(v,s)=>v==="sim"?"sim"+(String(s||"").trim()?" ("+String(s).trim()+")":""):v==="nao"?"não":"";
+  T.push(adm?"Adendo de internação na UTI":"Evolução "+EVO_TURNO[d.turno]+" da UTI, plantão de "+fmtDate(d.data,true));
+  if(d.imp&&String(d.imp.txt||"").trim()) T.push("Impressão: "+[d.imp.st,d.imp.txt].filter(Boolean).join(" — "));
+  const vit=adm?[add("Tax",sv.tax," °C"),add("FC",sv.fc),add("FR",sv.fr),add("PA",sv.pa),add("SatO2",sv.sat,"%"),add("HGT",sv.hgt)]
+    :[add("Temp. > 38 °C:",sim(sv.feb,sv.tmax)),add("FC mín–máx",sv.fc),add("FR mín–máx",sv.fr),add("PA mínima",sv.pamin),add("PA máxima",sv.pamax),add("SatO2 mín–máx",String(sv.sat||"").replace(/%$/,""),"%"),
+      add("HGT > 150:",sim(sv.hgt,sv.hgtX?sv.hgtX+" vezes":"")),sv.diuNQ?"Diurese não quantificada":add("Diurese",sv.diu," mL"),sv.diuNQ?"BH prejudicado":add("Balanço hídrico (final)",sv.bh," mL"),
+      add("Evacuações:",sv.evac==="nao"&&sv.evacDias?"não ("+sv.evacDias+" dia(s))":sim(sv.evac,sv.evacTxt)),
+      ...evoDrenos(null,sv).map(s=>{ const o=sv.drenos[s]; return add("Dreno "+s+":",[o.deb&&o.deb+" mL",o.asp].filter(Boolean).join(", ")); })];
+  if(vit.some(Boolean)) T.push((adm?"Sinais vitais: ":"Últimas "+horas+"h: ")+vit.filter(Boolean).join(" · "));
+  evoExTexto(ex,c.sexo==="F").forEach(([k,v,s])=>T.push(k+": "+[v,s].filter(Boolean).join(" ")));
+  if(adm&&d.escores){ const e=[add("SAPS 3:",d.escores.saps3),add("SOFA:",d.escores.sofa)].filter(Boolean); if(e.length) T.push(e.join(" · ")); }
+  if(String(d.interc||"").trim()) T.push("Intercorrências do plantão anterior: "+d.interc.trim());
+  a.evolucao=T.join("\n");
+  /* conduta */
+  const k=d.conduta||{}, fx=k.fixos||{}, C=[];
+  { const f=(adm?[["adm","Faço admissão em UTI"],["exames","Solicito exames admissionais"],["vig","Vigilância e cuidados intensivos"]]
+      :[["presc","Faço prescrição"],["exames","Solicito exames"],["vig","Vigilância e cuidados intensivos"]]).filter(([q])=>fx[q]).map(([,l])=>l); if(f.length) C.push(f.join(" · ")); }
+  if(adm){ const s=(v,m)=>v==="sim"?"sim"+(m?" ("+m+")":""):v==="nao"?"não"+(m?" ("+m+")":""):"";
+    C.push(add("Dieta:",[k.dieta,k.dieta==="Zero"&&k.dietaMot].filter(Boolean).join(" — ")),k.atbSem?"Sem antibiótico":"",add("Profilaxia LAMG:",s(k.lamg,k.lamgMot)),add("Profilaxia TEV:",s(k.tev,k.tevMot)),k.tev==="nao"&&k.compressao?"Compressão pneumática intermitente":"",add("Swab de vigilância:",k.swab)); }
+  (k.protos||[]).forEach(p=>C.push(p.nome+": "+p.texto)); C.push(String(k.livre||"").trim());
+  a.conduta=C.filter(Boolean).join("\n");
+  return a;
+}
+/* um paciente daqui → formato do NefroApp. Síncrono e só com o que já está na memória. */
+function nefroPaciente(b){
+  const id=b.id; ensurePid(id);
+  const p=pacOf(id), c=evoC(id), adm=EVO_DOCS[evoAdmPart(id)]||null, av=nefroAval(id), ex=nefroExames(b), X=[];
+  const o={id_uti:p.pid,nome:String(p.nome||"").replace(/\s+/g," ").trim(),nascimento:nefroDia(c.nasc),sexo:c.sexo,leito:nefroLeito(b),...nefroConvenio(p.plano),admissao_uti:nefroDia(p.admissao),
+    motivo_internacao:adm?adm.queixa:"",
+    diagnosticos:(p.problemas||[]).map(x=>String(x||"").trim()).filter(Boolean).map(nome=>({nome})),
+    comorbidades:nefroComorb(adm),
+    procedimentos:adm&&adm.cir&&adm.cir.sim==="sim"&&String(adm.cir.nome||"").trim()?[{nome:adm.cir.nome,data:nefroDia(adm.cir.data),fase:"realizado"}]:[],
+    antibioticos:(b.atb||[]).filter(a=>a&&String(a.nome||"").trim()).map(a=>({nome:a.nome,inicio:nefroDia(a.ini),fim:nefroDia(a.fim)})),
+    exames:ex.lista,imagens:nefroImagens(b),urina:ex.urina,culturas:nefroCulturas(b)};
+  /* o que existe aqui e não tem campo próprio */
+  const cad=[!c.nasc&&p.idade?"idade registrada "+p.idade+" anos (sem data de nascimento)":"",c.nint?"nº de internação "+c.nint:"",c.pront?"prontuário "+c.pront:"",c.altura?"altura "+c.altura+" m":"",
+    b.extra&&!parDe(b,SV.med.beds)&&b.local?"leito extra em: "+b.local:"",c.peso&&(!av.d||nefroNum(c.peso)===undefined)?"peso "+c.peso+" kg":""].filter(Boolean);
+  if(cad.length) X.push("Cadastro: "+cad.join(" · "));
+  if(c.reanim) X.push("Status de reanimação: "+(c.reanim==="lim"?"limitação de suporte"+(c.reanimTxt?" ("+c.reanimTxt+")":""):"suporte pleno"));
+  if(precTxt(b)) X.push("Precaução: "+precTxt(b).toLowerCase());
+  const dev=devEntries(b,todayISO()).map(x=>x.l+(x.sit?" "+x.sit:"")+(x.data?" (desde "+fmtDate(x.data,true)+")":"")); if(dev.length) X.push("Dispositivos: "+dev.join(" · "));
+  if(ex.texto.length) X.push("Outros exames (últimos 7 dias): "+ex.texto.join(" | "));
+  const im=(b.imagem||[]).filter(x=>x&&!x.nome&&x.achado).map(x=>(x.data?fmtDate(x.data)+" ":"")+x.achado); if(im.length) X.push("Imagem sem nome do exame: "+im.join(" | "));
+  const ic=(b.interc||[]).filter(x=>x&&x.nome).map(x=>(x.data?fmtDate(x.data)+" ":"")+x.nome); if(ic.length) X.push("Intercorrências (passômetro médico): "+ic.join(" · "));
+  /* evoluções de intercorrência desde 24 h antes da avaliação que ainda não foram trazidas para ela */
+  const t0=av.d?new Date(av.d.dataHora).getTime()-864e5:0, usadas=(av.d&&av.d.iqUsadas)||[];
+  evoIqLista(id).filter(n=>!usadas.includes(n)&&evoIqTs(EVO_DOCS[n])>=t0&&String(EVO_DOCS[n].texto||"").trim()).forEach(n=>{ const q=EVO_DOCS[n], m=nefroMedico(evoPerfil(q.autor));
+    X.push("Intercorrência "+evoIqRotulo(q)+(m?" ("+m+")":"")+": "+q.texto.trim()); });
+  const H=nefroHistoria(adm,c), cp=(b.condutas||[]).map(x=>String(x||"").trim()).filter(Boolean);
+  if(av.d){ o.avaliacao=nefroAvaliacao(b,av.d,c); o.avaliacao.evolucao=[o.avaliacao.evolucao,...X].join("\n");
+    if(cp.length) o.avaliacao.conduta=[o.avaliacao.conduta,"Condutas do passômetro médico: "+cp.join("; ")].filter(Boolean).join("\n"); }
+  else H.push(...X,...(cp.length?["Condutas do passômetro médico: "+cp.join("; ")]:[]));
+  o.historia=H.join("\n");
+  return o;
+}
+function nefroAvisoAval(id){
+  const v=nefroAval(id);
+  return (v.d?"Avaliação: "+v.rot+", feita em "+fmtDate(String(v.d.dataHora||"").slice(0,10))+" às "+String(v.d.dataHora||"").slice(11,16):"Sem avaliação concluída")+(v.andamento?". A "+v.andamento+" ainda está em andamento e não vai":"").replace("A adendo","O adendo");
+}
+/* tela do paciente: um toque copia. Sem médico identificado (login geral), abre a janela para informar o nome */
+function nefroEnviarUm(id){
+  const b=SV.med.beds.find(x=>x.id===id); if(!b) return; const q=nefroQuem(); if(!q){ nefroJanela([b]); return; }
+  enviarAoNefroApp([nefroPaciente(b)],q).then(ok=>{ if(ok) toast(nefroAvisoAval(id)); });
+}
+function nefroJanela(so){
+  const L=so||evoOcupados().filter(b=>!(b.extra&&!b.ativo)); if(!L.length){ toast("Nenhum paciente internado."); return; }
+  let fecha; const quem=el("input",{class:"txt",type:"text",value:nefroQuem(),placeholder:"Nome completo do médico","aria-label":"Enviado por",autocomplete:"off"});
+  const itens=L.map(b=>{ const ck=el("input",{type:"checkbox","aria-label":"Enviar "+b.nome}); ck.checked=true; ck.onchange=()=>conta();
+    const er=nefroConferir(nefroMontar([nefroPaciente(b)],"x")).map(t=>t.replace(b.nome+": ","")); if(!nefroDia(evoC(b.id).nasc)) er.push("sem data de nascimento (dá para enviar, mas confira para não confundir pacientes de mesmo nome).");
+    return {b,ck,no:el("label",{class:"nefro-it"},ck,el("span",{},el("b",{},bedLabel(b)+" · "+b.nome),el("small",{},nefroAvisoAval(b.id)),er.length?el("small",{class:"nefro-er"},"⚠ "+er.join(" ")):null))}; });
+  const bt=el("button",{class:"btn primary",type:"button",onclick:()=>{
+    enviarAoNefroApp(itens.filter(x=>x.ck.checked).map(x=>nefroPaciente(x.b)),quem.value).then(ok=>{ if(ok) fecha(); }); }});
+  const conta=()=>{ const n=itens.filter(x=>x.ck.checked).length; bt.textContent="Enviar ao NefroApp ("+n+")"; bt.disabled=!n; };
+  const todos=v=>{ itens.forEach(x=>x.ck.checked=v); conta(); };
+  conta();
+  fecha=openModal("Enviar ao NefroApp",el("div",{},
+    el("p",{class:"hint"},"Copia os dados dos pacientes marcados. Depois, abra o NefroApp e cole em “Trazer da UTI”. Depois de colar, copie qualquer outra coisa para os dados não ficarem na área de transferência."),
+    el("label",{class:"lbl"},"Enviado por"),quem,
+    L.length>1?el("div",{style:"display:flex;gap:8px;margin:12px 0 4px"},el("button",{class:"btn small",type:"button",onclick:()=>todos(true)},"Marcar todos"),el("button",{class:"btn small",type:"button",onclick:()=>todos(false)},"Desmarcar todos")):null,
+    el("div",{class:"nefro-l"},itens.map(x=>x.no)),el("div",{class:"nefro-go"},bt)));
+}
+function nefroBotao(fn,cls){ return el("button",{class:cls||"btn small",type:"button",title:"Copia os dados para colar no NefroApp (nefrologia)",onclick:fn},"Enviar ao NefroApp"); }
 
 /* ============ Inicialização ============ */
 async function init(){
